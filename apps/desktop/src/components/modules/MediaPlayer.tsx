@@ -3,8 +3,8 @@ import { Music, Play, Pause, Volume2, VolumeX, BellRing, ChevronDown, Disc, Volu
 import { useDesktopStore } from '../../lib/store';
 import { electron } from '../../lib/electron';
 import { playTestCompletionSound } from '../../lib/sound';
-import { soundscapeEngine, SOUNDSCAPE_PRESETS } from '@focus/utils';
-import type { SoundscapePreset } from '@focus/types';
+import { soundscapeEngine, SOUNDSCAPE_PRESETS } from '@minifocus/utils';
+import type { SoundscapePreset } from '@minifocus/types';
 
 // ─── Auto-Pause Timing (fixed constants) ────────────────────────────────────
 // External audio must be continuously active for this long before the music

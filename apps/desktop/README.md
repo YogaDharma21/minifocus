@@ -1,15 +1,15 @@
-# Focus Desktop
+# MiniFocus Desktop
 
-[![Version](https://img.shields.io/badge/Version-v0.0.1-blue?style=for-the-badge)](https://github.com/YogaDharma21/focus)
+[![Version](https://img.shields.io/badge/Version-v0.0.1-blue?style=for-the-badge)](https://github.com/YogaDharma21/minifocus)
 [![Electron](https://img.shields.io/badge/Electron-v34.2.0-47848F?style=for-the-badge&logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-6.1-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Status](https://img.shields.io/badge/Status-In_Development-orange?style=for-the-badge)]()
 
-**Focus Desktop** is a modern, cross-platform Electron application for the Focus productivity suite. Built with Vite, React 19, TypeScript, and Tailwind CSS, it offers a desktop-native focus environment complete with a frameless custom window, compact floating timer capsule, customizable themes, session history, ambient sound player, and detailed session stats.
+**MiniFocus Desktop** is a modern, cross-platform Electron application for the MiniFocus productivity suite. Built with Vite, React 19, TypeScript, and Tailwind CSS, it offers a desktop-native focus environment complete with a frameless custom window, compact floating timer capsule, customizable themes, session history, ambient sound player, and detailed session stats.
 
-> This desktop client is part of the [Focus](../../README.md) monorepo and is currently **in active development**.
+> This desktop client is part of the [MiniFocus](../../README.md) monorepo and is currently **in active development**.
 
 ---
 
@@ -126,4 +126,4 @@ Output binaries will be located in `apps/desktop/dist/release/`.
 
 ## License
 
-Part of the Focus monorepo. Distributed under the MIT License. See the root [`LICENSE`](../../LICENSE) for details.
+Part of the MiniFocus monorepo. Distributed under the MIT License. See the root [`LICENSE`](../../LICENSE) for details.

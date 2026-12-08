@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea or new feature for Focus
+about: Suggest an idea or new feature for MiniFocus
 title: '[FEAT] '
 labels: 'enhancement'
 assignees: ''

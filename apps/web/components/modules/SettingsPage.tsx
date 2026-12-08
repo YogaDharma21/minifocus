@@ -71,7 +71,7 @@ export function SettingsPage() {
             const dateStr = new Date().toISOString().slice(0, 10);
             downloadFile(
                 JSON.stringify(payload, null, 2),
-                `focus-backup-${dateStr}.json`,
+                `minifocus-backup-${dateStr}.json`,
                 "application/json"
             );
             showFeedback("Backup exported successfully.");
@@ -89,7 +89,7 @@ export function SettingsPage() {
             }
             const csv = sessionsToCsv(sessions);
             const dateStr = new Date().toISOString().slice(0, 10);
-            downloadFile(csv, `focus-sessions-${dateStr}.csv`, "text/csv;charset=utf-8");
+            downloadFile(csv, `minifocus-sessions-${dateStr}.csv`, "text/csv;charset=utf-8");
             showFeedback("Sessions exported to CSV.");
         } catch (err) {
             console.error("Export CSV error:", err);
@@ -101,7 +101,7 @@ export function SettingsPage() {
         try {
             const md = sessionsToMarkdown(sessions, distractions);
             const dateStr = new Date().toISOString().slice(0, 10);
-            downloadFile(md, `focus-summary-${dateStr}.md`, "text/markdown;charset=utf-8");
+            downloadFile(md, `minifocus-summary-${dateStr}.md`, "text/markdown;charset=utf-8");
             showFeedback("Summary exported to Markdown.");
         } catch (err) {
             console.error("Export Markdown error:", err);
@@ -511,11 +511,11 @@ export function SettingsPage() {
                     </div>
 
                     <div className="bg-surface-inset rounded-[16px] p-3.5 text-muted-foreground leading-relaxed">
-                        Focus is a minimalist, monochrome productivity suite designed to keep you in flow state. Features a count-up flow timer, productivity analytics, and ambient audio.
+                        MiniFocus is a minimalist, monochrome productivity suite designed to keep you in flow state. Features a count-up flow timer, productivity analytics, and ambient audio.
                     </div>
 
                     <a
-                        href="https://github.com/YogaDharma21/focus"
+                        href="https://github.com/YogaDharma21/minifocus"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="w-full py-2.5 px-3 rounded-[12px] font-medium text-xs flex items-center justify-between border border-border bg-surface hover:bg-surface/80 text-foreground transition-all cursor-pointer"

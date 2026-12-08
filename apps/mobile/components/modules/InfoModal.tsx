@@ -9,7 +9,7 @@ interface InfoModalProps {
   onClose: () => void;
 }
 
-const GITHUB_REPO_URL = 'https://github.com/YogaDharma21/focus';
+const GITHUB_REPO_URL = 'https://github.com/YogaDharma21/minifocus';
 
 export function InfoModal({ visible, onClose }: InfoModalProps) {
   const { colors } = useTheme();
@@ -31,7 +31,7 @@ export function InfoModal({ visible, onClose }: InfoModalProps) {
           onPress={() => {}}
         >
           <View style={[styles.header, { borderColor: colors.border }]}>
-            <Text style={[styles.title, { color: colors.text }]}>About Focus App</Text>
+            <Text style={[styles.title, { color: colors.text }]}>About MiniFocus</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <X size={20} color={colors.text} />
             </TouchableOpacity>
@@ -43,7 +43,7 @@ export function InfoModal({ visible, onClose }: InfoModalProps) {
             </Text>
 
 <Text style={[styles.desc, { color: colors.mutedText }]}>
-              Focus is a clean, distraction-free productivity app designed to keep you in the flow with focus timers and analytics.
+              MiniFocus is a clean, distraction-free productivity app designed to keep you in the flow with focus timers and analytics.
             </Text>
 
             <TouchableOpacity

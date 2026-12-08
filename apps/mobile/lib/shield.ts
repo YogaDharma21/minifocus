@@ -95,6 +95,7 @@ export function isSiteBlocked(
     lower.startsWith('about:') ||
     lower.startsWith('edge://') ||
     lower.startsWith('exp://') ||
+    lower.startsWith('minifocus://') ||
     lower.startsWith('focus://')
   ) {
     return false;

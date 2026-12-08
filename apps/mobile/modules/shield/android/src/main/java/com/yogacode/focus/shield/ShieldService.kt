@@ -89,7 +89,7 @@ class ShieldService : Service() {
       return START_NOT_STICKY
     }
     if (intent?.action == ACTION_SHOW_URL) {
-      val title = intent.getStringExtra(EXTRA_TITLE) ?: "Blocked by Focus"
+      val title = intent.getStringExtra(EXTRA_TITLE) ?: "Blocked by MiniFocus"
       val subtitle = intent.getStringExtra(EXTRA_SUBTITLE)
         ?: "Stay in Flow — this site is on your block list."
       urlBrowserPkg = intent.getStringExtra(EXTRA_PACKAGE)
@@ -286,7 +286,7 @@ class ShieldService : Service() {
       setPadding(0, dp(8), 0, dp(24))
     }
     val openBtn = Button(this).apply {
-      text = "Return to Focus"
+      text = "Return to MiniFocus"
       textSize = 14f
       setTypeface(typeface, Typeface.BOLD)
       setTextColor(0xFF18181B.toInt())

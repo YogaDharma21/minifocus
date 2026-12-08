@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useRef } from "react";
 import { Calendar } from "lucide-react";
-import { buildAnnualHeatmapGrid, toDateKey } from "@focus/utils";
+import { buildAnnualHeatmapGrid, toDateKey } from "@minifocus/utils";
 import { cn } from "../../lib/utils";
-import type { Session } from "@focus/types";
+import type { Session } from "@minifocus/types";
 
 interface AnnualHeatmapProps {
   sessions: Session[];

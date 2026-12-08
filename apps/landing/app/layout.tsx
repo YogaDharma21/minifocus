@@ -107,7 +107,7 @@ const jsonLd = {
       "name": "FocusTrackers",
       "url": "https://www.focustrackers.my.id",
       "logo": "https://www.focustrackers.my.id/icon.png",
-      "sameAs": ["https://github.com/YogaDharma21/focus"],
+      "sameAs": ["https://github.com/YogaDharma21/minifocus"],
     },
     {
       "@type": "SoftwareApplication",
@@ -163,25 +163,25 @@ const jsonLd = {
           "acceptedAnswer": {
             "@type": "Answer",
             "text":
-              "Focus Shield is the built-in site blocking module in the Focus Browser Extension. It actively monitors tab navigation during active timer sessions. You can configure custom domain blocklists with soft warnings or hard block modes.",
+              "Focus Shield is the built-in site blocking module in the MiniFocus Browser Extension. It actively monitors tab navigation during active timer sessions. You can configure custom domain blocklists with soft warnings or hard block modes.",
           },
         },
         {
           "@type": "Question",
-          "name": "Can I use Focus offline on Desktop and Mobile?",
+          "name": "Can I use MiniFocus offline on Desktop and Mobile?",
           "acceptedAnswer": {
             "@type": "Answer",
             "text":
-              "Yes! Focus Desktop (Electron) and Focus Mobile (Expo / React Native) store session data, audio files, and history entries locally. Your data persists offline and automatically synchronizes when internet connectivity is available.",
+              "Yes! MiniFocus Desktop (Electron) and MiniFocus Mobile (Expo / React Native) store session data, audio files, and history entries locally. Your data persists offline and automatically synchronizes when internet connectivity is available.",
           },
         },
         {
           "@type": "Question",
-          "name": "Is Focus open source?",
+          "name": "Is MiniFocus open source?",
           "acceptedAnswer": {
             "@type": "Answer",
             "text":
-              "Yes, Focus is 100% open source under the MIT License! The entire codebase (including the Next.js web app, Expo mobile app, Electron desktop app, and Manifest V3 extension) lives in a clean unified repository.",
+              "Yes, MiniFocus is 100% open source under the MIT License! The entire codebase (including the Next.js web app, Expo mobile app, Electron desktop app, and Manifest V3 extension) lives in a clean unified repository.",
           },
         },
       ],

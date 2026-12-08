@@ -11,14 +11,14 @@ import {
 import { useState } from "react";
 
 const PROJECT_INFO = {
-    name: "Focus",
+    name: "MiniFocus",
     version: "v0.0.1",
     description:
         "A minimalist productivity app designed to help you stay in flow. Features a Flow timer, session history, stats, and an ambient media player for focus enhancement.",
     links: [
         {
             label: "GitHub Repository",
-            url: "https://github.com/YogaDharma21/focus-website",
+            url: "https://github.com/YogaDharma21/minifocus",
             icon: Github,
         },
     ],

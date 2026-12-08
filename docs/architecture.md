@@ -2,10 +2,10 @@
 
 ## Monorepo Project Structure
 
-The Focus repository is organized as an independent polyglot monorepo containing frontends, mobile, desktop, extensions, backend services, and CLI tools.
+The MiniFocus repository is organized as an independent polyglot monorepo containing frontends, mobile, desktop, extensions, backend services, and CLI tools.
 
 ```
-focus/
+minifocus/
 ├── apps/
 │   ├── web/           # Next.js web application
 │   ├── landing/       # Next.js promotional landing page & interactive demo
@@ -13,7 +13,7 @@ focus/
 │   ├── desktop/       # Electron + Vite desktop client
 │   ├── extension/     # Browser Extension (Manifest V3)
 │   ├── backend/       # Backend API services
-│   └── cli/           # Focus Command Line Interface
+│   └── cli/           # MiniFocus Command Line Interface
 ├── docker/            # Docker containers & Compose orchestration
 ├── docs/              # Monorepo architecture & developer guides
 ├── scripts/           # Monorepo utility scripts

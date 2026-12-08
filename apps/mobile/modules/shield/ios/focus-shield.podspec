@@ -1,10 +1,10 @@
 Pod::Spec.new do |s|
   s.name           = 'focus-shield'
   s.version        = '0.0.1'
-  s.summary        = 'Native app-blocking shield for Focus (iOS stub, Android implementation)'
+  s.summary        = 'Native app-blocking shield for MiniFocus (iOS stub, Android implementation)'
   s.description    = 'iOS stub for the Focus Shield native module. Real enforcement is Android-only.'
   s.author         = ''
-  s.homepage       = 'https://github.com/YogaDharma21/focus'
+  s.homepage       = 'https://github.com/YogaDharma21/minifocus'
   s.platforms      = { :ios => '16.4' }
   s.source         = { :git => '' }
   s.static_framework = true

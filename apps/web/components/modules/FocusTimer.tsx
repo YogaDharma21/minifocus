@@ -6,7 +6,7 @@ import React, { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Play, Pause, RotateCcw, CheckCircle2, Focus, Clock, Coffee, Target, X } from "lucide-react";
 import { cn, getBreakDuration } from "@/lib/utils";
-import { TaskSelectPopover } from "@focus/ui";
+import { TaskSelectPopover } from "@minifocus/ui";
 import { DistractionCounter } from "./DistractionCounter";
 import { playCompletionSound, requestNotificationPermission, registerAutoplayUnlock } from "@/lib/sound";
 

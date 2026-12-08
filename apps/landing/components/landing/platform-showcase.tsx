@@ -11,7 +11,7 @@ import {
 const apps = [
   {
     id: "web",
-    name: "Focus Web",
+    name: "MiniFocus Web",
     icon: Globe,
     url: "https://app.focustrackers.my.id",
     tagline: "Full-featured web application available in your browser.",
@@ -27,7 +27,7 @@ const apps = [
   },
   {
     id: "desktop",
-    name: "Focus Desktop",
+    name: "MiniFocus Desktop",
     icon: Monitor,
     tagline: "Native desktop performance with system tray controls.",
     description:
@@ -43,11 +43,11 @@ const apps = [
   },
   {
     id: "mobile",
-    name: "Focus Mobile",
+    name: "MiniFocus Mobile",
     icon: Smartphone,
     tagline: "On-the-go focus tracking for iOS & Android.",
     description:
-      "Stay productive wherever you are. Focus Mobile delivers a smooth React Native experience with haptic timer controls and pocket stats.",
+      "Stay productive wherever you are. MiniFocus Mobile delivers a smooth React Native experience with haptic timer controls and pocket stats.",
     features: [
       "Native haptic feedback on timer controls",
       "Mobile-optimized session history & quick add",
@@ -59,11 +59,11 @@ const apps = [
   },
   {
     id: "extension",
-    name: "Focus Browser Extension",
+    name: "MiniFocus Browser Extension",
     icon: Shield,
     tagline: "Built-in Focus Shield site blocker & popup timer.",
     description:
-      "Block web distractions before they ruin your flow. Focus Extension embeds Focus Shield website blocking directly into Chrome, Firefox, Edge, and Brave.",
+      "Block web distractions before they ruin your flow. MiniFocus Extension embeds Focus Shield website blocking directly into Chrome, Firefox, Edge, and Brave.",
     features: [
       "Focus Shield site blocker (custom blocklists)",
       "Distraction shield screen when visiting blocked domains",

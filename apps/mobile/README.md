@@ -1,12 +1,12 @@
-# Focus Mobile App
+# MiniFocus Mobile App
 
-[![Version](https://img.shields.io/badge/Version-v0.0.1-blue?style=for-the-badge)](https://github.com/YogaDharma21/focus)
+[![Version](https://img.shields.io/badge/Version-v0.0.1-blue?style=for-the-badge)](https://github.com/YogaDharma21/minifocus)
 [![Expo](https://img.shields.io/badge/Expo-v58.0.0-000000?style=for-the-badge&logo=expo&logoColor=white)](https://expo.dev/)
 [![React Native](https://img.shields.io/badge/React_Native-v0.88.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactnative.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
-**Focus Mobile** is the React Native / Expo companion application for the Focus productivity suite. Currently in active development, it provides focus tracking, dynamic flow break calculations, ambient audio playback, and productivity stats for iOS and Android.
+**MiniFocus Mobile** is the React Native / Expo companion application for the MiniFocus productivity suite. Currently in active development, it provides focus tracking, dynamic flow break calculations, ambient audio playback, and productivity stats for iOS and Android.
 
 ---
 

@@ -1,1 +1,1 @@
-export * from "@focus/utils";
+export * from "@minifocus/utils";

@@ -325,7 +325,7 @@ export function SettingsPage() {
 
           <TouchableOpacity
             style={[styles.aboutLinkRow, { backgroundColor: colors.muted, borderColor: colors.border }]}
-            onPress={() => void openShieldCheckedUrl('https://github.com/YogaDharma21/focus')}
+            onPress={() => void openShieldCheckedUrl('https://github.com/YogaDharma21/minifocus')}
             activeOpacity={0.7}
           >
             <Text style={[styles.aboutLinkLabel, { color: colors.text }]}>GitHub Repository</Text>
