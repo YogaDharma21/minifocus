@@ -17,8 +17,8 @@ const { execFile, spawn } = require("child_process");
 // The explicit AppUserModelID doubles as our identity for external-audio
 // detection: the watcher excludes our own media session so our Lo-Fi music
 // never counts as "external" audio.
-const APP_USER_MODEL_ID = "com.yogacode.focus-desktop";
-app.setName("Focus Desktop");
+const APP_USER_MODEL_ID = "com.yogacode.minifocus-desktop";
+app.setName("MiniFocus Desktop");
 if (process.platform === "win32") {
     app.setAppUserModelId(APP_USER_MODEL_ID);
 }
@@ -103,7 +103,7 @@ function createDummyTrayIcon() {
 function createWindow() {
     const iconPath = path.join(__dirname, "../public/favicon.ico");
     mainWindow = new BrowserWindow({
-        title: "Focus Desktop",
+        title: "MiniFocus Desktop",
         icon: iconPath,
         width: 1200,
         height: 800,
@@ -174,7 +174,7 @@ function createWindow() {
     });
 
     // The app lives in the tray: the X button hides the window instead of
-    // quitting. A real quit only happens via Tray > "Quit Focus", which sets
+    // quitting. A real quit only happens via Tray > "Quit MiniFocus", which sets
     // app.isQuitting before closing.
     mainWindow.on("close", (event) => {
         if (!app.isQuitting) {
@@ -183,8 +183,8 @@ function createWindow() {
             if (!trayMinimizeHintShown && Notification.isSupported()) {
                 trayMinimizeHintShown = true;
                 new Notification({
-                    title: "Focus Desktop",
-                    body: "Minimized to tray — Focus keeps running in the background.",
+                    title: "MiniFocus Desktop",
+                    body: "Minimized to tray - MiniFocus keeps running in the background.",
                 }).show();
             }
         }
@@ -204,23 +204,23 @@ function formatTrayMinutes(seconds) {
 function updateTrayMenu() {
     if (!tray) return;
 
-    let statusLabel = "Focus Desktop - Idle";
-    let tooltip = "Focus Desktop";
+    let statusLabel = "MiniFocus Desktop - Idle";
+    let tooltip = "MiniFocus Desktop";
 
     if (shieldSession.isActive) {
         if (shieldSession.timerState === "BREAK") {
             const minutesLeft = Math.ceil(Math.max(0, shieldSession.timeLeft || 0) / 60);
             statusLabel = `Break: ${minutesLeft}m remaining`;
-            tooltip = `Focus - Break (${minutesLeft}m left)`;
+            tooltip = `MiniFocus - Break (${minutesLeft}m left)`;
         } else {
             const minutes = formatTrayMinutes(shieldSession.flowTimeElapsed);
             statusLabel = `Flow: ${minutes}m elapsed`;
-            tooltip = `Focus - Flow (${minutes}m elapsed)`;
+            tooltip = `MiniFocus - Flow (${minutes}m elapsed)`;
         }
     } else if (shieldSession.flowTimeElapsed > 0) {
         const minutes = formatTrayMinutes(shieldSession.flowTimeElapsed);
         statusLabel = `Paused: ${minutes}m`;
-        tooltip = `Focus - Paused (${minutes}m)`;
+        tooltip = `MiniFocus - Paused (${minutes}m)`;
     }
 
     try {
@@ -286,7 +286,7 @@ function updateTrayMenu() {
         },
         { type: "separator" },
         {
-            label: "Quit Focus",
+            label: "Quit MiniFocus",
             click: () => {
                 app.isQuitting = true;
                 app.quit();
@@ -373,7 +373,7 @@ function setupIPC() {
     ipcMain.on("show-notification", (_event, { title, body }) => {
         if (Notification.isSupported()) {
             new Notification({
-                title: title || "Focus Desktop",
+                title: title || "MiniFocus Desktop",
                 body: body || "",
             }).show();
         }
@@ -1067,8 +1067,8 @@ function reportShieldViolation(violation) {
                 ? `Blocked app detected: ${violation.match}`
                 : `Blocked site detected: ${violation.match}`;
         new Notification({
-            title: "Focus Shield",
-            body: `${label} — take action in the Shield overlay.`,
+            title: "MiniFocus Shield",
+            body: `${label} - take action in the Shield overlay.`,
         }).show();
     }
 }

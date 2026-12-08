@@ -12,8 +12,8 @@ import type {
     BreakRatio,
     SoundChannelState,
     SoundChannelId,
-} from "@focus/types";
-import { DEFAULT_CHANNELS } from "@focus/utils";
+} from "@minifocus/types";
+import { DEFAULT_CHANNELS } from "@minifocus/utils";
 
 export type {
     Session,

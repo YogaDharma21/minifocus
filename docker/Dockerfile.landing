@@ -9,11 +9,11 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
 COPY packages/ ./packages/
 COPY apps/landing/package.json ./apps/landing/
 
-RUN pnpm install --filter @focus/landing... --frozen-lockfile
+RUN pnpm install --filter @minifocus/landing... --frozen-lockfile
 
 # Copy landing source code
 COPY apps/landing ./apps/landing
-RUN pnpm turbo run build --filter=@focus/landing
+RUN pnpm turbo run build --filter=@minifocus/landing
 
 # Runner stage
 FROM node:22-alpine AS runner

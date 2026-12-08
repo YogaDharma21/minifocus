@@ -110,7 +110,7 @@ export function downloadFile(content: string, filename: string, mimeType: string
 }
 
 /**
- * Validates imported JSON string for Focus backup data.
+ * Validates imported JSON string for MiniFocus backup data.
  */
 export function validateBackupJson(raw: string): {
   isValid: boolean;
@@ -134,7 +134,7 @@ export function validateBackupJson(raw: string): {
     if (!hasSessions && !hasTasks && !hasDistractions) {
       return {
         isValid: false,
-        error: "Backup file contains no recognizable Focus data (sessions, tasks, or distractions).",
+        error: "Backup file contains no recognizable MiniFocus data (sessions, tasks, or distractions).",
       };
     }
 

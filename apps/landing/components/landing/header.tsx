@@ -62,7 +62,7 @@ export function Header() {
           {/* Actions */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <a
-              href="https://github.com/YogaDharma21/focus"
+              href="https://github.com/YogaDharma21/minifocus"
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:inline-flex p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-full"
@@ -107,7 +107,7 @@ export function Header() {
             ))}
             <div className="pt-2 mt-1 border-t border-border flex items-center justify-between px-2">
               <a
-                href="https://github.com/YogaDharma21/focus"
+                href="https://github.com/YogaDharma21/minifocus"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"

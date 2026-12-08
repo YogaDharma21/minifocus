@@ -3,7 +3,7 @@ import {
   playSynthesizedChime,
   showNotificationToast,
   requestNotificationPermission,
-} from "@focus/utils";
+} from "@minifocus/utils";
 import { useAppStore } from "./store";
 
 export { registerAutoplayUnlock, requestNotificationPermission, showNotificationToast };

@@ -9,11 +9,11 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
 COPY packages/ ./packages/
 COPY apps/web/package.json ./apps/web/
 
-RUN pnpm install --filter @focus/web... --frozen-lockfile
+RUN pnpm install --filter @minifocus/web... --frozen-lockfile
 
 # Copy web source code
 COPY apps/web ./apps/web
-RUN pnpm turbo run build --filter=@focus/web
+RUN pnpm turbo run build --filter=@minifocus/web
 
 # Runner stage
 FROM node:22-alpine AS runner

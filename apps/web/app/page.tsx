@@ -62,9 +62,9 @@ export default function Page() {
                 <div className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 md:px-28 pb-24 z-10 relative flex flex-col">
                     <header className="relative flex items-center justify-between mb-8 gap-2">
                         <div className="flex items-center gap-3">
-                            <img src="/icon-192.png" alt="Focus Logo" className="w-8 h-8 rounded-lg object-contain shadow-sm" />
+                            <img src="/icon-192.png" alt="MiniFocus Logo" className="w-8 h-8 rounded-lg object-contain shadow-sm" />
                             <h1 className="text-xl font-bold tracking-tight opacity-90 hidden sm:block">
-                                Focus
+                                MiniFocus
                             </h1>
                         </div>
 

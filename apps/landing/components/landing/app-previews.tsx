@@ -106,7 +106,7 @@ export function WebTimerPreview() {
           <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
             <Timer className="size-3.5 text-primary-foreground" />
           </div>
-          <span className="text-sm font-bold text-foreground">Focus</span>
+          <span className="text-sm font-bold text-foreground">MiniFocus</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-card border border-border text-foreground">
@@ -202,7 +202,7 @@ export function DesktopTimerPreview() {
           <div className="w-4 h-4 rounded bg-primary flex items-center justify-center">
             <Timer className="size-2 text-primary-foreground" />
           </div>
-          <span className="text-[10px] font-medium text-zinc-300">Focus Desktop</span>
+          <span className="text-[10px] font-medium text-zinc-300">MiniFocus Desktop</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-2.5 h-2.5 rounded-full bg-zinc-700" />
@@ -289,7 +289,7 @@ export function MobileTimerPreview() {
           <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center">
             <Timer className="size-2.5 text-primary-foreground" />
           </div>
-          <span className="text-xs font-bold text-foreground">FOCUS</span>
+          <span className="text-xs font-bold text-foreground">MINIFOCUS</span>
         </div>
         <div className="flex items-center gap-1.5">
           <button className="p-1 rounded-md text-muted-foreground">
@@ -398,7 +398,7 @@ export function ExtensionTimerPreview() {
           <div className="w-6 h-6 rounded-lg bg-primary flex items-center justify-center">
             <Timer className="size-2.5 text-primary-foreground" />
           </div>
-          <span className="text-[11px] font-extrabold tracking-wider uppercase text-white">FOCUS</span>
+          <span className="text-[11px] font-extrabold tracking-wider uppercase text-white">MINIFOCUS</span>
         </div>
         <button className="p-1 text-neutral-400">
           <Settings className="size-3.5" />

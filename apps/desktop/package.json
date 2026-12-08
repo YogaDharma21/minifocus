@@ -1,5 +1,5 @@
 {
-    "name": "@focus/desktop",
+    "name": "@minifocus/desktop",
     "version": "0.0.1",
     "private": true,
     "packageManager": "pnpm@10.33.4",
@@ -15,9 +15,9 @@
         "dist": "pnpm run build && electron-builder --win"
     },
     "dependencies": {
-        "@focus/types": "workspace:*",
-        "@focus/ui": "workspace:*",
-        "@focus/utils": "workspace:*",
+        "@minifocus/types": "workspace:*",
+        "@minifocus/ui": "workspace:*",
+        "@minifocus/utils": "workspace:*",
         "clsx": "^2.1.1",
         "date-fns": "^4.1.0",
         "lucide-react": "^0.563.0",
@@ -42,8 +42,8 @@
         "wait-on": "^7.2.0"
     },
     "build": {
-        "appId": "com.yogacode.focus-desktop",
-        "productName": "Focus Desktop",
+        "appId": "com.yogacode.minifocus-desktop",
+        "productName": "MiniFocus Desktop",
         "directories": {
             "output": "dist/release"
         },

@@ -3,7 +3,7 @@ import {
   DEFAULT_CHANNELS,
   type SoundChannelId,
   type SoundChannelState,
-} from "@focus/utils";
+} from "@minifocus/utils";
 
 let musicAudio: HTMLAudioElement | null = null;
 let currentFadeInterval: ReturnType<typeof setInterval> | null = null;
