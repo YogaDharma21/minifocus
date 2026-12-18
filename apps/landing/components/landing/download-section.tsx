@@ -5,7 +5,7 @@ import { Globe, Monitor, Smartphone, Shield, Download, ExternalLink } from "luci
 export function DownloadSection() {
   const downloads = [
     {
-      title: "Focus Web",
+      title: "MiniFocus Web",
       category: "Web Application",
       icon: Globe,
       description: "Access your timers and session history directly in any web browser without installation.",
@@ -15,32 +15,32 @@ export function DownloadSection() {
       isPrimary: true,
     },
     {
-      title: "Focus Desktop",
+      title: "MiniFocus Desktop",
       category: "macOS, Windows, Linux",
       icon: Monitor,
       description: "Native desktop performance with system tray timer, offline audio, and hotkeys.",
       buttonText: "Download Desktop App",
-      buttonLink: "https://github.com/YogaDharma21/focus/tree/main/apps/desktop",
+      buttonLink: "https://github.com/YogaDharma21/minifocus/tree/main/apps/desktop",
       badge: "Electron & Vite",
       isPrimary: false,
     },
     {
-      title: "Focus Mobile",
+      title: "MiniFocus Mobile",
       category: "iOS & Android",
       icon: Smartphone,
       description: "Tactile haptic timers, session history, and pocket stats on Expo / React Native.",
       buttonText: "Get Mobile App",
-      buttonLink: "https://github.com/YogaDharma21/focus/tree/main/apps/mobile",
+      buttonLink: "https://github.com/YogaDharma21/minifocus/tree/main/apps/mobile",
       badge: "Expo SDK 52",
       isPrimary: false,
     },
     {
-      title: "Focus Extension",
+      title: "MiniFocus Extension",
       category: "Chrome, Edge, Firefox, Brave",
       icon: Shield,
       description: "Focus Shield website distraction blocker and quick popup timer in your browser.",
       buttonText: "Add to Browser",
-      buttonLink: "https://github.com/YogaDharma21/focus/tree/main/apps/extension",
+      buttonLink: "https://github.com/YogaDharma21/minifocus/tree/main/apps/extension",
       badge: "Manifest V3",
       isPrimary: false,
     },
@@ -56,7 +56,7 @@ export function DownloadSection() {
             <span>Downloads</span>
           </div>
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
-            Get Focus on All Devices
+            Get MiniFocus on All Devices
           </h2>
         </div>
 

@@ -70,8 +70,8 @@ export const SettingsPage: React.FC = () => {
 
   const testDesktopNotification = () => {
     electron.showNotification(
-      'Focus Desktop',
-      'This is a sample desktop notification from your Focus preferences.'
+      'MiniFocus Desktop',
+      'This is a sample desktop notification from your MiniFocus preferences.'
     );
     setNotificationStatus('Notification sent to desktop.');
     setTimeout(() => setNotificationStatus(null), 3000);
@@ -98,7 +98,7 @@ export const SettingsPage: React.FC = () => {
       const dateStr = new Date().toISOString().slice(0, 10);
       downloadFile(
         JSON.stringify(parsed, null, 2),
-        `focus-desktop-backup-${dateStr}.json`,
+        `minifocus-desktop-backup-${dateStr}.json`,
         'application/json'
       );
       showFeedback('Backup exported successfully.');
@@ -116,7 +116,7 @@ export const SettingsPage: React.FC = () => {
       }
       const csv = sessionsToCsv(sessions);
       const dateStr = new Date().toISOString().slice(0, 10);
-      downloadFile(csv, `focus-desktop-sessions-${dateStr}.csv`, 'text/csv;charset=utf-8');
+      downloadFile(csv, `minifocus-desktop-sessions-${dateStr}.csv`, 'text/csv;charset=utf-8');
       showFeedback('Sessions exported to CSV successfully.');
     } catch (err) {
       console.error('Export CSV error:', err);
@@ -128,7 +128,7 @@ export const SettingsPage: React.FC = () => {
     try {
       const md = sessionsToMarkdown(sessions, distractions);
       const dateStr = new Date().toISOString().slice(0, 10);
-      downloadFile(md, `focus-desktop-summary-${dateStr}.md`, 'text/markdown;charset=utf-8');
+      downloadFile(md, `minifocus-desktop-summary-${dateStr}.md`, 'text/markdown;charset=utf-8');
       showFeedback('Summary exported to Markdown successfully.');
     } catch (err) {
       console.error('Export error:', err);
@@ -534,7 +534,7 @@ export const SettingsPage: React.FC = () => {
                   Always On Top (Float Mode)
                 </span>
                 <span className="text-[11px] text-muted-foreground block leading-tight">
-                  Keep Focus window positioned on top of other desktop windows while working.
+                  Keep MiniFocus window positioned on top of other desktop windows while working.
                 </span>
               </div>
               <div className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 shrink-0 ${
@@ -699,16 +699,16 @@ export const SettingsPage: React.FC = () => {
               <Info className="w-4 h-4 text-muted-foreground" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-foreground tracking-tight">About Focus Desktop</h2>
+              <h2 className="text-sm font-semibold text-foreground tracking-tight">About MiniFocus Desktop</h2>
             </div>
           </div>
 
           <div className="bg-secondary/70 border border-border rounded-2xl p-6 space-y-5 shadow-sm">
             <div className="flex items-center gap-3.5">
-              <img src={iconUrl} className="w-10 h-10 rounded-xl object-contain shadow-md" alt="Focus" />
+              <img src={iconUrl} className="w-10 h-10 rounded-xl object-contain shadow-md" alt="MiniFocus" />
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  Focus Desktop
+                  MiniFocus Desktop
                   <span className="px-2 py-0.5 rounded-full bg-secondary border border-border text-[10px] font-mono text-muted-foreground">
                     v0.0.1
                   </span>
@@ -718,12 +718,12 @@ export const SettingsPage: React.FC = () => {
             </div>
 
 <p className="text-xs text-foreground leading-relaxed bg-secondary/60 p-4 rounded-xl border border-border">
-              Focus Desktop is engineered for deep flow state work. Featuring open-ended Flow timers with intelligent break sequencing, daily streak analytics, and embedded Lo-Fi audio stream support.
+              MiniFocus Desktop is engineered for deep flow state work. Featuring open-ended Flow timers with intelligent break sequencing, daily streak analytics, and embedded Lo-Fi audio stream support.
             </p>
 
             <div className="pt-3 border-t border-border flex flex-col sm:flex-row gap-3">
               <a
-                href="https://github.com/YogaDharma21/focus"
+                href="https://github.com/YogaDharma21/minifocus"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 flex items-center justify-between p-3 rounded-xl bg-background border border-border hover:bg-secondary text-xs text-foreground hover:text-foreground transition-colors"

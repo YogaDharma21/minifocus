@@ -46,8 +46,8 @@ export const TitleBar: React.FC = () => {
   return (
     <header className="h-10 w-full bg-secondary border-b border-border flex items-center justify-between px-3 select-none drag-region text-xs text-muted-foreground relative z-50 shrink-0">
       <div className="flex items-center gap-2.5 no-drag">
-        <img src={iconUrl} className="w-5 h-5 rounded-md object-contain shadow-sm" alt="Focus Desktop" />
-        <span className="font-bold text-foreground tracking-tight text-xs">Focus Desktop</span>
+        <img src={iconUrl} className="w-5 h-5 rounded-md object-contain shadow-sm" alt="MiniFocus Desktop" />
+        <span className="font-bold text-foreground tracking-tight text-xs">MiniFocus Desktop</span>
       </div>
 
       {/* Center slot: timer capsule (visible on non-FOCUS views), optically

@@ -6,7 +6,7 @@ import {
   type SessionRecord,
   type DistractionRecord,
   type BackupPayload,
-} from "@focus/utils";
+} from "@minifocus/utils";
 import {
   exportFullBackup,
   restoreFullBackup,
@@ -32,7 +32,7 @@ export type { SessionRecord, DistractionRecord, BackupPayload };
 export async function downloadBackupJson(): Promise<void> {
   const json = await exportFullBackup();
   const dateStr = new Date().toISOString().slice(0, 10);
-  downloadFile(json, `focus-extension-backup-${dateStr}.json`, "application/json");
+  downloadFile(json, `minifocus-extension-backup-${dateStr}.json`, "application/json");
 }
 
 /**
@@ -41,7 +41,7 @@ export async function downloadBackupJson(): Promise<void> {
 export function downloadSessionsCsv(sessions: SessionRecord[]): void {
   const csv = sessionsToCsv(sessions);
   const dateStr = new Date().toISOString().slice(0, 10);
-  downloadFile(csv, `focus-extension-sessions-${dateStr}.csv`, "text/csv;charset=utf-8");
+  downloadFile(csv, `minifocus-extension-sessions-${dateStr}.csv`, "text/csv;charset=utf-8");
 }
 
 /**
@@ -53,5 +53,5 @@ export function downloadSessionsMarkdown(
 ): void {
   const md = sessionsToMarkdown(sessions, distractions);
   const dateStr = new Date().toISOString().slice(0, 10);
-  downloadFile(md, `focus-extension-summary-${dateStr}.md`, "text/markdown;charset=utf-8");
+  downloadFile(md, `minifocus-extension-summary-${dateStr}.md`, "text/markdown;charset=utf-8");
 }

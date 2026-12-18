@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Create a report to help us improve Focus
+about: Create a report to help us improve MiniFocus
 title: '[BUG] '
 labels: 'bug'
 assignees: ''
@@ -33,4 +33,4 @@ If applicable, add screenshots to help explain your problem.
 
 **Desktop/Mobile Environment:**
  - OS: [e.g. Windows 11, macOS, iOS, Android]
- - Browser / App Version: [e.g. Chrome 120, Focus v0.0.1]
+ - Browser / App Version: [e.g. Chrome 120, MiniFocus v0.0.1]

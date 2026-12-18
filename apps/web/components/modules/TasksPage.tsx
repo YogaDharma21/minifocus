@@ -10,7 +10,7 @@ import {
     ListChecks,
 } from "lucide-react";
 import { cn, getTaskActualMinutes } from "@/lib/utils";
-import { TaskQuickAdd, TaskRow, type TaskQuickAddPayload } from "@focus/ui";
+import { TaskQuickAdd, TaskRow, type TaskQuickAddPayload } from "@minifocus/ui";
 
 export function TasksPage() {
     const {

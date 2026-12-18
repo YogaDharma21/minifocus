@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Focus",
-    "slug": "focus",
+    "name": "MiniFocus",
+    "slug": "minifocus",
     "version": "0.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "focus",
+    "scheme": "minifocus",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.yogacode.focus",
+      "package": "com.yogacode.minifocus",
       "permissions": [
         "android.permission.PACKAGE_USAGE_STATS",
         "android.permission.SYSTEM_ALERT_WINDOW",

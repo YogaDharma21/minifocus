@@ -6,7 +6,7 @@ import type {
   SoundChannelId,
   SoundChannelState,
   SoundscapePreset,
-} from "@focus/types";
+} from "@minifocus/types";
 
 export type {
   TaskItem,

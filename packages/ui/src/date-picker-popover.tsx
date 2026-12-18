@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, X } from "lucide-react";
-import { cn } from "@focus/utils";
+import { cn } from "@minifocus/utils";
 
 export interface DatePickerPopoverProps {
   value?: string; // ISO format 'YYYY-MM-DD'

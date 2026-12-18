@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Clock, X, Check } from "lucide-react";
-import { cn, formatTaskDuration } from "@focus/utils";
+import { cn, formatTaskDuration } from "@minifocus/utils";
 
 export interface DurationPopoverProps {
   value?: number; // in minutes

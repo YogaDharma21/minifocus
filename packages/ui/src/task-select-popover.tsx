@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Target, ChevronDown, Check } from "lucide-react";
-import { cn } from "@focus/utils";
-import type { TaskItem } from "@focus/types";
+import { cn } from "@minifocus/utils";
+import type { TaskItem } from "@minifocus/types";
 import { PRIORITY_CONFIG } from "./priority-popover";
 
 export interface TaskSelectPopoverProps {

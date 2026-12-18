@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { soundscapeEngine, SOUNDSCAPE_PRESETS } from "@/lib/utils";
-import type { SoundscapePreset } from "@focus/types";
+import type { SoundscapePreset } from "@minifocus/types";
 
 export function MediaPlayer() {
     const {
@@ -255,7 +255,7 @@ export function MediaPlayer() {
                                         : !musicEnabled
                                           ? "Audio disabled in Settings"
                                           : audioSourceType === "lofi"
-                                            ? "Focus Audio Stream"
+                                            ? "MiniFocus Audio Stream"
                                             : "Procedural Synthesis"}
                                 </p>
                             </div>

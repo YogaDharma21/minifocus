@@ -6,9 +6,9 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { useDesktopStore } from '../../lib/store';
-import type { TaskItem } from '@focus/types';
+import type { TaskItem } from '@minifocus/types';
 import { cn, getTaskActualMinutes } from '../../lib/utils';
-import { TaskQuickAdd, TaskRow, type TaskQuickAddPayload } from '@focus/ui';
+import { TaskQuickAdd, TaskRow, type TaskQuickAddPayload } from '@minifocus/ui';
 
 export const TasksPage: React.FC = () => {
   const {

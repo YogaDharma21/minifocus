@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Flag, Check } from "lucide-react";
-import { cn } from "@focus/utils";
-import type { TaskPriority } from "@focus/types";
+import { cn } from "@minifocus/utils";
+import type { TaskPriority } from "@minifocus/types";
 
 export interface PriorityPopoverProps {
   value?: TaskPriority;

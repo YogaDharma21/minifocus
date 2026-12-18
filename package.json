@@ -1,11 +1,11 @@
 {
-  "name": "focus-monorepo",
+  "name": "minifocus-monorepo",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.33.4",
   "scripts": {
-    "start": "pnpm --filter @focus/mobile start",
+    "start": "pnpm --filter @minifocus/mobile start",
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",

@@ -1,14 +1,14 @@
 # Docker Environment
 
-This directory contains container configurations and orchestration setups for the Focus monorepo applications.
+This directory contains container configurations and orchestration setups for the MiniFocus monorepo applications.
 
 ## Services Configuration
 
 | Service | Application Path | Container Name | Port Mapping | Dockerfile |
 |---|---|---|---|---|
-| **`web`** | `apps/web/` | `focus-web` | `3000:3000` | `docker/Dockerfile.web` |
-| **`landing`** | `apps/landing/` | `focus-landing` | `3001:3001` | `docker/Dockerfile.landing` |
-| **`backend`** | `apps/backend/` | `focus-backend` | `8080:8080` | `docker/Dockerfile.backend` |
+| **`web`** | `apps/web/` | `minifocus-web` | `3000:3000` | `docker/Dockerfile.web` |
+| **`landing`** | `apps/landing/` | `minifocus-landing` | `3001:3001` | `docker/Dockerfile.landing` |
+| **`backend`** | `apps/backend/` | `minifocus-backend` | `8080:8080` | `docker/Dockerfile.backend` |
 
 ## Usage Commands
 

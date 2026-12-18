@@ -1,5 +1,5 @@
-import type { SoundscapePreset } from "@focus/types";
-import { DEFAULT_CHANNELS } from "@focus/utils";
+import type { SoundscapePreset } from "@minifocus/types";
+import { DEFAULT_CHANNELS } from "@minifocus/utils";
 
 export { DEFAULT_CHANNELS };
 

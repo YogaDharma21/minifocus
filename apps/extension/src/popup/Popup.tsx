@@ -68,8 +68,8 @@ import {
   SoundscapePreset,
 } from "../types";
 import { SOUNDSCAPE_PRESETS, DEFAULT_CHANNELS } from "../lib/soundscape";
-import { getBreakDuration } from "@focus/utils";
-import { TaskQuickAdd, TaskRow, TaskSelectPopover, type TaskQuickAddPayload } from "@focus/ui";
+import { getBreakDuration } from "@minifocus/utils";
+import { TaskQuickAdd, TaskRow, TaskSelectPopover, type TaskQuickAddPayload } from "@minifocus/ui";
 import {
   formatTaskDuration,
   getTaskActualMinutes,
@@ -450,7 +450,7 @@ export function Popup() {
   if (!state) {
     return (
       <div className="w-[420px] h-[580px] bg-background text-foreground flex items-center justify-center font-mono text-xs">
-        LOADING FOCUS...
+        LOADING MINIFOCUS...
       </div>
     );
   }
@@ -726,7 +726,7 @@ export function Popup() {
     try {
       const json = await exportFullBackup();
       const dateStr = new Date().toISOString().slice(0, 10);
-      downloadFile(json, `focus-extension-backup-${dateStr}.json`, "application/json");
+      downloadFile(json, `minifocus-extension-backup-${dateStr}.json`, "application/json");
       showFeedback("Backup exported successfully.");
     } catch (err) {
       console.error("Export JSON error:", err);
@@ -742,7 +742,7 @@ export function Popup() {
       }
       const csv = sessionsToCsv(state.sessions);
       const dateStr = new Date().toISOString().slice(0, 10);
-      downloadFile(csv, `focus-extension-sessions-${dateStr}.csv`, "text/csv;charset=utf-8");
+      downloadFile(csv, `minifocus-extension-sessions-${dateStr}.csv`, "text/csv;charset=utf-8");
       showFeedback("Sessions exported to CSV.");
     } catch (err) {
       console.error("Export CSV error:", err);
@@ -754,7 +754,7 @@ export function Popup() {
     try {
       const md = sessionsToMarkdown(state.sessions || [], state.distractions || []);
       const dateStr = new Date().toISOString().slice(0, 10);
-      downloadFile(md, `focus-extension-summary-${dateStr}.md`, "text/markdown;charset=utf-8");
+      downloadFile(md, `minifocus-extension-summary-${dateStr}.md`, "text/markdown;charset=utf-8");
       showFeedback("Summary exported to Markdown.");
     } catch (err) {
       console.error("Export Markdown error:", err);
@@ -1009,7 +1009,7 @@ export function Popup() {
   };
 
   const openGithubLink = () => {
-    const url = "https://github.com/YogaDharma21/focus";
+    const url = "https://github.com/YogaDharma21/minifocus";
     if (typeof chrome !== "undefined" && chrome.tabs) {
       chrome.tabs.create({ url });
     } else {
@@ -1096,10 +1096,10 @@ export function Popup() {
       }`}>
         {/* Left: Logo */}
         <div className="flex-1 flex items-center gap-2.5">
-          <img src="/icons/icon32.png" className="w-7 h-7 rounded-lg object-contain border border-border shadow-sm" alt="Focus Logo" />
+          <img src="/icons/icon32.png" className="w-7 h-7 rounded-lg object-contain border border-border shadow-sm" alt="MiniFocus Logo" />
           <div>
             <h1 className="text-sm font-extrabold tracking-wider uppercase font-heading">
-              FOCUS
+              MINIFOCUS
             </h1>
           </div>
         </div>
@@ -2955,7 +2955,7 @@ soundEnabled ? "left-[22px] bg-background" : "left-[2px] bg-[#9ca3af]"
                 </div>
 
                 <div className="bg-secondary border border-border rounded-xl p-3.5 text-muted-foreground leading-relaxed">
-                  Focus is a minimalist, monochrome productivity extension designed for distraction-free deep work and site blocking.
+                  MiniFocus is a minimalist, monochrome productivity extension designed for distraction-free deep work and site blocking.
                 </div>
 
                 <button

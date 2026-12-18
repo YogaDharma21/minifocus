@@ -1,5 +1,5 @@
 import { AppStateData, ShieldSchedule } from "../types";
-import { validateBackupJson, DEFAULT_CHANNELS } from "@focus/utils";
+import { validateBackupJson, DEFAULT_CHANNELS } from "@minifocus/utils";
 
 const STORAGE_KEY = "focus_extension_state_v6";
 const THEME_MIRROR_KEY = "focus_extension_theme";

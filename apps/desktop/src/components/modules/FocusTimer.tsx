@@ -7,7 +7,7 @@ import {
 import { useDesktopStore } from '../../lib/store';
 import { electron } from '../../lib/electron';
 import { cn, getBreakDuration } from '../../lib/utils';
-import { TaskSelectPopover } from '@focus/ui';
+import { TaskSelectPopover } from '@minifocus/ui';
 
 function formatBreakDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);

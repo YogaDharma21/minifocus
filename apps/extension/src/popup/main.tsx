@@ -49,7 +49,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             Application Error
           </h2>
           <p className="text-xs text-muted-foreground mb-4 max-w-[280px] break-words">
-            {this.state.error?.message || "An unexpected error occurred while loading Focus."}
+            {this.state.error?.message || "An unexpected error occurred while loading MiniFocus."}
           </p>
           <button
             onClick={() => window.location.reload()}

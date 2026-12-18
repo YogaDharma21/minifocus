@@ -57,9 +57,9 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: 'pnpm-lock.yaml'
       - name: Install dependencies
-        run: pnpm install --filter @focus/web... --frozen-lockfile
+        run: pnpm install --filter @minifocus/web... --frozen-lockfile
       - name: Build Web App
-        run: pnpm turbo run build --filter=@focus/web
+        run: pnpm turbo run build --filter=@minifocus/web
 
   build-landing:
     needs: detect-changes
@@ -76,9 +76,9 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: 'pnpm-lock.yaml'
       - name: Install dependencies
-        run: pnpm install --filter @focus/landing... --frozen-lockfile
+        run: pnpm install --filter @minifocus/landing... --frozen-lockfile
       - name: Build Landing App
-        run: pnpm turbo run build --filter=@focus/landing
+        run: pnpm turbo run build --filter=@minifocus/landing
 
   build-mobile:
     needs: detect-changes
@@ -95,7 +95,7 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: 'pnpm-lock.yaml'
       - name: Install dependencies
-        run: pnpm install --filter @focus/mobile... --frozen-lockfile
+        run: pnpm install --filter @minifocus/mobile... --frozen-lockfile
       - name: Typecheck Mobile App
         run: pnpm run typecheck
         working-directory: apps/mobile
@@ -115,9 +115,9 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: 'pnpm-lock.yaml'
       - name: Install dependencies
-        run: pnpm install --filter @focus/desktop... --frozen-lockfile
+        run: pnpm install --filter @minifocus/desktop... --frozen-lockfile
       - name: Build Desktop App
-        run: pnpm turbo run build --filter=@focus/desktop
+        run: pnpm turbo run build --filter=@minifocus/desktop
 
   build-backend:
     needs: detect-changes
@@ -152,6 +152,6 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: 'pnpm-lock.yaml'
       - name: Install dependencies
-        run: pnpm install --filter @focus/extension... --frozen-lockfile
+        run: pnpm install --filter @minifocus/extension... --frozen-lockfile
       - name: Build Extension
-        run: pnpm turbo run build --filter=@focus/extension
+        run: pnpm turbo run build --filter=@minifocus/extension

@@ -6,7 +6,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, "..");
 
-console.log("Building all Focus monorepo applications and packages via Turborepo...\n");
+console.log("Building all MiniFocus monorepo applications and packages via Turborepo...\n");
 
 try {
   execSync("pnpm turbo run build", { cwd: rootDir, stdio: "inherit" });

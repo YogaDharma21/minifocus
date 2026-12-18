@@ -8,7 +8,7 @@ import {
   isShieldEnforcing,
 } from "../lib/storage";
 import { AppStateData, Session } from "../types";
-import { DEFAULT_CHANNELS } from "@focus/utils";
+import { DEFAULT_CHANNELS } from "@minifocus/utils";
 
 const BREAK_ALARM = "focus-break-end";
 const POMODORO_WORK_ALARM = "focus-pomodoro-work-end";

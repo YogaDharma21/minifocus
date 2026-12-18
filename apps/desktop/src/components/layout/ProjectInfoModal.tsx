@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { Info, Github, ExternalLink, X, Sparkles } from 'lucide-react';
 
 const PROJECT_INFO = {
-  name: "Focus Desktop",
+  name: "MiniFocus Desktop",
   version: "v0.0.1",
   description: "A minimalist, high-performance desktop productivity suite designed to keep you in flow state. Features open-ended Flow timers with smart break calculation, streak & distraction analytics, and ambient music.",
-  github: "https://github.com/YogaDharma21/focus"
+  github: "https://github.com/YogaDharma21/minifocus"
 };
 
 export const ProjectInfoModal: React.FC = () => {

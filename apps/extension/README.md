@@ -1,14 +1,14 @@
-# Focus Extension
+# MiniFocus Extension
 
-[![Version](https://img.shields.io/badge/Version-v0.0.1-blue?style=for-the-badge)](https://github.com/YogaDharma21/focus)
+[![Version](https://img.shields.io/badge/Version-v0.0.1-blue?style=for-the-badge)](https://github.com/YogaDharma21/minifocus)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-000000?style=for-the-badge)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Status](https://img.shields.io/badge/Status-In_Development-orange?style=for-the-badge)]()
 
-**Focus Extension** is a monochrome-themed Chrome extension that brings the core Focus experience directly into your browser. It provides Flow timers, session history, site blocking, and session analytics — all from a compact popup UI.
+**MiniFocus Extension** is a monochrome-themed Chrome extension that brings the core MiniFocus experience directly into your browser. It provides Flow timers, session history, site blocking, and session analytics — all from a compact popup UI.
 
-> This extension is part of the [Focus](../../README.md) monorepo and is currently **in active development**.
+> This extension is part of the [MiniFocus](../../README.md) monorepo and is currently **in active development**.
 
 ---
 
@@ -136,7 +136,7 @@ pnpm run build
 2. Enable **Developer mode** (top-right toggle).
 3. Click **Load unpacked**.
 4. Select the `apps/extension/dist` folder.
-5. The Focus extension icon should appear in your toolbar.
+5. The MiniFocus extension icon should appear in your toolbar.
 
 ### Development
 
@@ -175,4 +175,4 @@ The extension requests the following permissions (defined in `manifest.json`):
 
 ## License
 
-Part of the Focus monorepo. Distributed under the MIT License. See the root [`LICENSE`](../../LICENSE) for details.
+Part of the MiniFocus monorepo. Distributed under the MIT License. See the root [`LICENSE`](../../LICENSE) for details.

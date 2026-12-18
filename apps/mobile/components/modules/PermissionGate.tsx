@@ -135,7 +135,7 @@ export function PermissionGate({
         disabled={!complete}
         activeOpacity={0.8}
       >
-        <Text style={[styles.continueText, { color: colors.primaryText }]}>Continue to Focus</Text>
+        <Text style={[styles.continueText, { color: colors.primaryText }]}>Continue to MiniFocus</Text>
       </TouchableOpacity>
 
       {onlyAccessibilityMissing ? (
@@ -147,9 +147,9 @@ export function PermissionGate({
       ) : null}
 
       <Text style={[styles.hint, { color: colors.mutedText }]}>
-        If a system toggle is greyed out (Restricted setting), open App info for Focus, allow
+        If a system toggle is greyed out (Restricted setting), open App info for MiniFocus, allow
         restricted settings from the menu, then come back. On Xiaomi/MIUI also enable Autostart
-        for Focus.
+        for MiniFocus.
       </Text>
     </ScrollView>
   );

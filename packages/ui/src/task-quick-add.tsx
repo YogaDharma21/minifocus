@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Plus } from "lucide-react";
-import { cn } from "@focus/utils";
-import type { TaskPriority } from "@focus/types";
+import { cn } from "@minifocus/utils";
+import type { TaskPriority } from "@minifocus/types";
 import { PriorityPopover } from "./priority-popover";
 import { DurationPopover } from "./duration-popover";
 import { DatePickerPopover } from "./date-picker-popover";

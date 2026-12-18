@@ -1,6 +1,6 @@
 # Developer Setup & Workflow Guide
 
-Welcome to the **Focus** development environment. Follow this guide to set up, build, and run applications locally.
+Welcome to the **MiniFocus** development environment. Follow this guide to set up, build, and run applications locally.
 
 ## Prerequisites
 

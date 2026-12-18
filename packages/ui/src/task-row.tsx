@@ -15,8 +15,8 @@ import {
   formatTaskDuration,
   getVelocityStatus,
   type VelocityStatus,
-} from "@focus/utils";
-import type { TaskItem, TaskPriority } from "@focus/types";
+} from "@minifocus/utils";
+import type { TaskItem, TaskPriority } from "@minifocus/types";
 import { formatDateConcise } from "./date-picker-popover";
 
 export interface TaskRowProps {

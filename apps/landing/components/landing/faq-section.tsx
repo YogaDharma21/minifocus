@@ -10,7 +10,7 @@ export function FAQSection() {
     {
       question: "How does the Smart Flow Break Calculation work?",
       answer:
-        "When using Flow mode, Focus tracks how long you've been in flow state continuously. Once you finish your session, Focus automatically calculates your break length as 1/5th (20%) of your active flow time. For example, a 50-minute flow session results in a 10-minute break.",
+        "When using Flow mode, MiniFocus tracks how long you've been in flow state continuously. Once you finish your session, MiniFocus automatically calculates your break length as 1/5th (20%) of your active flow time. For example, a 50-minute flow session results in a 10-minute break.",
     },
     {
       question: "Can I use the Web App directly in my browser?",
@@ -21,17 +21,17 @@ export function FAQSection() {
     {
       question: "What is Focus Shield and how does it block websites?",
       answer:
-        "Focus Shield is the built-in site blocking module in the Focus Browser Extension (apps/extension). It actively monitors tab navigation during active timer sessions. You can configure custom domain blocklists with soft warnings or hard block modes.",
+        "Focus Shield is the built-in site blocking module in the MiniFocus Browser Extension (apps/extension). It actively monitors tab navigation during active timer sessions. You can configure custom domain blocklists with soft warnings or hard block modes.",
     },
     {
-      question: "Can I use Focus offline on Desktop and Mobile?",
+      question: "Can I use MiniFocus offline on Desktop and Mobile?",
       answer:
-        "Yes! Focus Desktop (Electron) and Focus Mobile (Expo / React Native) store session data, audio files, and history entries locally. Your data persists offline and automatically synchronizes when internet connectivity is available.",
+        "Yes! MiniFocus Desktop (Electron) and MiniFocus Mobile (Expo / React Native) store session data, audio files, and history entries locally. Your data persists offline and automatically synchronizes when internet connectivity is available.",
     },
     {
-      question: "Is Focus open source?",
+      question: "Is MiniFocus open source?",
       answer:
-        "Yes, Focus is 100% open source under the MIT License! The entire codebase (including the Next.js web app, Expo mobile app, Electron desktop app, and Manifest V3 extension) lives in a clean unified repository.",
+        "Yes, MiniFocus is 100% open source under the MIT License! The entire codebase (including the Next.js web app, Expo mobile app, Electron desktop app, and Manifest V3 extension) lives in a clean unified repository.",
     },
   ]
 
@@ -48,7 +48,7 @@ export function FAQSection() {
             Frequently Asked Questions
           </h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            Everything you need to know about Focus.
+            Everything you need to know about MiniFocus.
           </p>
         </div>
 

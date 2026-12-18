@@ -1,4 +1,4 @@
-import { registerAutoplayUnlock, playSynthesizedChime } from '@focus/utils';
+import { registerAutoplayUnlock, playSynthesizedChime } from '@minifocus/utils';
 import { useDesktopStore } from './store';
 import { electron } from './electron';
 

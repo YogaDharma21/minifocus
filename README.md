@@ -1,9 +1,9 @@
-# Focus
+# MiniFocus
 
-[![Version](https://img.shields.io/badge/Version-v0.0.1-blue?style=for-the-badge)](https://github.com/YogaDharma21/focus)
+[![Version](https://img.shields.io/badge/Version-v0.0.1-blue?style=for-the-badge)](https://github.com/YogaDharma21/minifocus)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
-**Focus** is a modern, minimalist productivity suite designed to keep you in flow state. This monorepo houses the full ecosystem — from the Next.js web application with customizable timers, session history, and ambient media, to the mobile application, browser extension, backend services, CLI tools, and desktop client.
+**MiniFocus** is a modern, minimalist productivity suite designed to keep you in flow state. This monorepo houses the full ecosystem — from the Next.js web application with customizable timers, session history, and ambient media, to the mobile application, browser extension, backend services, CLI tools, and desktop client.
 
 ---
 
@@ -75,7 +75,7 @@
 This is a monorepo — each application is structured independently with its own dependencies and configuration.
 
 ```
-focus/
+minifocus/
 ├── apps/
 │   ├── web/           🚧 Next.js web application (in development)
 │   ├── mobile/        🚧 Expo / React Native mobile application (in development)

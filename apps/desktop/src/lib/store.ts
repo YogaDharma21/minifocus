@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { TaskItem, TaskPriority, BreakRatio, SoundChannelState, SoundChannelId } from "@focus/types";
-import { DEFAULT_CHANNELS } from "@focus/utils";
+import type { TaskItem, TaskPriority, BreakRatio, SoundChannelState, SoundChannelId } from "@minifocus/types";
+import { DEFAULT_CHANNELS } from "@minifocus/utils";
 import {
   DEFAULT_SHIELD_CONFIG,
   ShieldConfig,
@@ -185,13 +185,13 @@ export const useDesktopStore = create<DesktopState>()(
         {
           id: "local-1",
           title: "Lofi-Beats",
-          artist: "Focus Studio",
+          artist: "MiniFocus Studio",
           url: "https://assets.mixkit.co/music/preview/mixkit-chill-bro-494.mp3",
         },
         {
           id: "local-2",
           title: "Deep Ambient Study",
-          artist: "Focus Studio",
+          artist: "MiniFocus Studio",
           url: "https://assets.mixkit.co/music/preview/mixkit-dreaming-big-31.mp3",
         }
       ],
