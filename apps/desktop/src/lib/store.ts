@@ -73,6 +73,77 @@ function sanitizeStringList(rawList: unknown, normalize: (v: string) => string, 
   return out;
 }
 
+function sanitizePersistedState(persistedState: unknown) {
+  const raw = (persistedState ?? {}) as Record<string, unknown>;
+  const storedShield =
+    raw.shield && typeof raw.shield === "object"
+      ? (raw.shield as Record<string, unknown>)
+      : {};
+  const tasks = sanitizeTasks(raw.tasks);
+  const rawSelected = typeof raw.selectedTaskId === "string" ? raw.selectedTaskId : null;
+  const selectedTaskId =
+    rawSelected && tasks.some((t) => t.id === rawSelected && !t.completed)
+      ? rawSelected
+      : null;
+  const ratio = VALID_RATIOS.includes(raw.breakRatio as BreakRatio)
+    ? (raw.breakRatio as BreakRatio)
+    : "1/5";
+  const currentView = VALID_VIEWS.includes(raw.currentView as ViewType)
+    ? (raw.currentView as ViewType)
+    : "FOCUS";
+  const timerState: TimerState = raw.timerState === "BREAK" ? "BREAK" : "FLOW";
+  const flowTimeElapsed =
+    typeof raw.flowTimeElapsed === "number" && Number.isFinite(raw.flowTimeElapsed)
+      ? Math.max(0, Math.floor(raw.flowTimeElapsed))
+      : 0;
+  const timeLeft =
+    typeof raw.timeLeft === "number" && Number.isFinite(raw.timeLeft)
+      ? Math.max(0, Math.floor(raw.timeLeft))
+      : 0;
+
+  return {
+    currentView,
+    timerState,
+    timeLeft,
+    flowTimeElapsed,
+    timerAnchorTimestamp:
+      typeof raw.timerAnchorTimestamp === "number" && Number.isFinite(raw.timerAnchorTimestamp)
+        ? raw.timerAnchorTimestamp
+        : null,
+    targetEndTime:
+      typeof raw.targetEndTime === "number" && Number.isFinite(raw.targetEndTime)
+        ? raw.targetEndTime
+        : null,
+    isActive: Boolean(raw.isActive),
+    sessionStartTime:
+      typeof raw.sessionStartTime === "string" ? raw.sessionStartTime : null,
+    autoStartBreak:
+      typeof raw.autoStartBreak === "boolean" ? raw.autoStartBreak : true,
+    autoStartFlow:
+      typeof raw.autoStartFlow === "boolean" ? raw.autoStartFlow : false,
+    breakRatio: ratio,
+    tasks,
+    selectedTaskId,
+    sessions: sanitizeSessions(raw.sessions),
+    shield: {
+      enabled:
+        typeof storedShield.enabled === "boolean"
+          ? storedShield.enabled
+          : DEFAULT_SHIELD_CONFIG.enabled,
+      blockedSites: sanitizeStringList(
+        storedShield.blockedSites,
+        normalizeSite,
+        DEFAULT_SHIELD_CONFIG.blockedSites,
+      ),
+      blockedApps: sanitizeStringList(
+        storedShield.blockedApps,
+        normalizeAppName,
+        DEFAULT_SHIELD_CONFIG.blockedApps,
+      ),
+    },
+  };
+}
+
 export interface DesktopState {
   currentView: ViewType;
   setView: (view: ViewType) => void;
@@ -368,76 +439,11 @@ export const useDesktopStore = create<DesktopState>()(
     {
       name: "focus-desktop-storage-v2",
       version: 2,
-      migrate: (persistedState: unknown) => {
-        const raw = (persistedState ?? {}) as Record<string, unknown>;
-        const storedShield =
-          raw.shield && typeof raw.shield === "object"
-            ? (raw.shield as Record<string, unknown>)
-            : {};
-        const tasks = sanitizeTasks(raw.tasks);
-        const rawSelected = typeof raw.selectedTaskId === "string" ? raw.selectedTaskId : null;
-        const selectedTaskId =
-          rawSelected && tasks.some((t) => t.id === rawSelected && !t.completed)
-            ? rawSelected
-            : null;
-        const ratio = VALID_RATIOS.includes(raw.breakRatio as BreakRatio)
-          ? (raw.breakRatio as BreakRatio)
-          : "1/5";
-        const currentView = VALID_VIEWS.includes(raw.currentView as ViewType)
-          ? (raw.currentView as ViewType)
-          : "FOCUS";
-        const timerState: TimerState = raw.timerState === "BREAK" ? "BREAK" : "FLOW";
-        const flowTimeElapsed =
-          typeof raw.flowTimeElapsed === "number" && Number.isFinite(raw.flowTimeElapsed)
-            ? Math.max(0, Math.floor(raw.flowTimeElapsed))
-            : 0;
-        const timeLeft =
-          typeof raw.timeLeft === "number" && Number.isFinite(raw.timeLeft)
-            ? Math.max(0, Math.floor(raw.timeLeft))
-            : 0;
-
-        return {
-          currentView,
-          timerState,
-          timeLeft,
-          flowTimeElapsed,
-          timerAnchorTimestamp:
-            typeof raw.timerAnchorTimestamp === "number" && Number.isFinite(raw.timerAnchorTimestamp)
-              ? raw.timerAnchorTimestamp
-              : null,
-          targetEndTime:
-            typeof raw.targetEndTime === "number" && Number.isFinite(raw.targetEndTime)
-              ? raw.targetEndTime
-              : null,
-          isActive: Boolean(raw.isActive),
-          sessionStartTime:
-            typeof raw.sessionStartTime === "string" ? raw.sessionStartTime : null,
-          autoStartBreak:
-            typeof raw.autoStartBreak === "boolean" ? raw.autoStartBreak : true,
-          autoStartFlow:
-            typeof raw.autoStartFlow === "boolean" ? raw.autoStartFlow : false,
-          breakRatio: ratio,
-          tasks,
-          selectedTaskId,
-          sessions: sanitizeSessions(raw.sessions),
-          shield: {
-            enabled:
-              typeof storedShield.enabled === "boolean"
-                ? storedShield.enabled
-                : DEFAULT_SHIELD_CONFIG.enabled,
-            blockedSites: sanitizeStringList(
-              storedShield.blockedSites,
-              normalizeSite,
-              DEFAULT_SHIELD_CONFIG.blockedSites,
-            ),
-            blockedApps: sanitizeStringList(
-              storedShield.blockedApps,
-              normalizeAppName,
-              DEFAULT_SHIELD_CONFIG.blockedApps,
-            ),
-          },
-        };
-      },
+      migrate: (persistedState: unknown) => sanitizePersistedState(persistedState),
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        ...sanitizePersistedState(persistedState),
+      }),
       partialize: (state) => ({
         currentView: state.currentView,
         timerState: state.timerState,

@@ -62,7 +62,9 @@ export const StatsJournal: React.FC = () => {
           <div className="stat-label">Today</div>
         </div>
         <div>
-          <div className="stat-num">{streakDays} days</div>
+          <div className="stat-num">
+            {streakDays} {streakDays === 1 ? "day" : "days"}
+          </div>
           <div className="stat-label">Streak</div>
         </div>
       </div>

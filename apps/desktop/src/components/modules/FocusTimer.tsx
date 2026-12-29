@@ -92,8 +92,21 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onToast }) => {
       return;
     }
 
-    const durationWorked = Math.max(1, flowTimeElapsed);
-    const breakSeconds = Math.max(1, getBreakDuration(durationWorked, breakRatio));
+    if (flowTimeElapsed <= 0) {
+      useDesktopStore.setState({
+        timerState: "FLOW",
+        flowTimeElapsed: 0,
+        timeLeft: 0,
+        isActive: false,
+        timerAnchorTimestamp: null,
+        targetEndTime: null,
+        sessionStartTime: null,
+      });
+      return;
+    }
+
+    const durationWorked = flowTimeElapsed;
+    const breakSeconds = getBreakDuration(durationWorked, breakRatio);
     const focused = tasks.find((t) => t.id === selectedTaskId);
 
     addSession({
@@ -105,22 +118,37 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onToast }) => {
       taskName: focused?.text,
     });
 
-    const breakMinutes = Math.round(breakSeconds / 60);
-    const toastText = breakMinutes >= 1 ? `Break ${breakMinutes}m` : `Break ${breakSeconds}s`;
+    if (breakSeconds > 0) {
+      const breakMinutes = Math.round(breakSeconds / 60);
+      const toastText = breakMinutes >= 1 ? `Break ${breakMinutes}m` : `Break ${breakSeconds}s`;
 
-    electron.showNotification("Flow session complete", `${toastText} earned.`);
+      electron.showNotification("Flow session complete", `${toastText} earned.`);
+
+      useDesktopStore.setState({
+        timerState: "BREAK",
+        flowTimeElapsed: 0,
+        timeLeft: breakSeconds,
+        isActive: autoStartBreak,
+        timerAnchorTimestamp: null,
+        targetEndTime: autoStartBreak ? now + breakSeconds * 1000 : null,
+        sessionStartTime: autoStartBreak ? new Date(now).toISOString() : null,
+      });
+      announce(toastText);
+      onToast?.(toastText);
+      return;
+    }
 
     useDesktopStore.setState({
-      timerState: "BREAK",
+      timerState: "FLOW",
       flowTimeElapsed: 0,
-      timeLeft: breakSeconds,
-      isActive: autoStartBreak,
+      timeLeft: 0,
+      isActive: false,
       timerAnchorTimestamp: null,
-      targetEndTime: autoStartBreak ? now + breakSeconds * 1000 : null,
-      sessionStartTime: autoStartBreak ? new Date(now).toISOString() : null,
+      targetEndTime: null,
+      sessionStartTime: null,
     });
-    announce(toastText);
-    onToast?.(toastText);
+    announce("Session saved");
+    onToast?.("Session saved");
   };
 
   return (
@@ -135,6 +163,7 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onToast }) => {
           type="button"
           className={`text-link ${attachedTask ? "" : "is-subtle"}`}
           aria-expanded={menuOpen}
+          aria-haspopup="listbox"
           onClick={() => setMenuOpen((open) => !open)}
         >
           <span className="truncate" style={{ maxWidth: 260 }}>

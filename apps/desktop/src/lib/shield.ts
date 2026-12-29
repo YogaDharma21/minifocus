@@ -68,24 +68,47 @@ export function classifyShieldEntry(
   return site ? { kind: "site", value: site } : null;
 }
 
-function extractHostname(target: string): string {
-  try {
-    return new URL(target).hostname.toLowerCase();
-  } catch {
-    try {
-      return new URL(`https://${target}`).hostname.toLowerCase();
-    } catch {
-      return target.toLowerCase();
-    }
-  }
+const MULTI_PART_TLDS = new Set([
+  "co.uk",
+  "org.uk",
+  "gov.uk",
+  "ac.uk",
+  "com.au",
+  "net.au",
+  "org.au",
+  "co.jp",
+  "ne.jp",
+  "or.jp",
+  "com.br",
+  "co.nz",
+  "co.in",
+  "co.za",
+  "co.kr",
+  "com.cn",
+  "com.sg",
+  "com.mx",
+  "com.ar",
+  "com.tw",
+  "com.hk",
+  "co.id",
+  "com.tr",
+]);
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function siteKeyword(site: string): string | null {
   const clean = normalizeSite(site);
   const labels = clean.split(".").filter(Boolean);
   if (labels.length < 2) return null;
-  const name = labels[labels.length - 2];
-  return name.length >= 4 ? name : null;
+  const lastTwo = `${labels[labels.length - 2]}.${labels[labels.length - 1]}`;
+  const brandIndex =
+    labels.length >= 3 && MULTI_PART_TLDS.has(lastTwo)
+      ? labels.length - 3
+      : labels.length - 2;
+  const name = labels[brandIndex];
+  return name && name.length >= 3 ? name : null;
 }
 
 // Check whether a window title indicates a blocked site is visible.
@@ -95,14 +118,20 @@ export function titleMatchesBlockedSite(
 ): string | null {
   if (!title) return null;
   const lowerTitle = title.toLowerCase();
-  const hostname = extractHostname(title);
 
   for (const site of blockedSites) {
     const clean = normalizeSite(site);
     if (!clean) continue;
-    if (hostname.includes(clean) || lowerTitle.includes(clean)) return clean;
+    const domainPattern = new RegExp(
+      `(?:^|[^a-z0-9-])${escapeRegExp(clean)}(?:$|[^a-z0-9-])`,
+      "i",
+    );
+    if (domainPattern.test(lowerTitle)) return clean;
     const keyword = siteKeyword(site);
-    if (keyword !== null && lowerTitle.includes(keyword)) return clean;
+    if (keyword !== null) {
+      const keywordPattern = new RegExp(`\\b${escapeRegExp(keyword)}\\b`, "i");
+      if (keywordPattern.test(lowerTitle)) return clean;
+    }
   }
   return null;
 }

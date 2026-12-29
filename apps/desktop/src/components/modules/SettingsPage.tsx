@@ -37,6 +37,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onToast }) => {
         blockedSites: state.shield.blockedSites,
         blockedApps: state.shield.blockedApps,
       },
+      sessions: state.sessions,
       todayMinutes: computeTodayMinutes(state.sessions, liveElapsed),
       streakDays: computeStreakDays(state.sessions, liveElapsed),
     };

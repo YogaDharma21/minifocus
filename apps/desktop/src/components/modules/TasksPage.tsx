@@ -37,6 +37,7 @@ export const TasksPage: React.FC = () => {
         type="button"
         className={`check-btn ${task.completed ? "is-done" : ""}`}
         aria-label={`Toggle ${task.text}`}
+        aria-pressed={task.completed}
         onClick={() => toggleTask(task.id)}
       >
         <span className="check-box">{task.completed ? <CheckIcon size={11} /> : null}</span>
@@ -92,6 +93,7 @@ export const TasksPage: React.FC = () => {
           <button
             type="button"
             className="text-link is-subtle"
+            aria-expanded={showCompleted}
             onClick={() => setShowCompleted((open) => !open)}
           >
             {showCompleted ? "Hide completed" : "Show completed"}

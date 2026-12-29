@@ -139,6 +139,7 @@
 
 .drag-region {
   -webkit-app-region: drag;
+  user-select: none;
 }
 
 .no-drag {
@@ -373,7 +374,6 @@
   background: var(--bg);
   color: var(--fg);
   overflow: hidden;
-  user-select: none;
 }
 
 .desktop-header {
@@ -763,7 +763,6 @@
   color: var(--fg);
   display: flex;
   flex-direction: column;
-  user-select: none;
 }
 
 .blocked-view {
@@ -847,6 +846,8 @@
   .text-link,
   .nav-link,
   .ratio-btn,
+  .line-input,
+  .win-ctrl-btn,
   .menu-item,
   .task-title-btn,
   .check-btn,
@@ -854,9 +855,19 @@
     min-height: 44px;
   }
 
+  .btn-primary,
+  .mini-start-btn,
+  .text-link,
+  .nav-link,
+  .ratio-btn,
+  .win-ctrl-btn,
   .icon-btn,
   .check-btn {
     min-width: 44px;
+  }
+
+  .nav-link {
+    justify-content: center;
   }
 }
 

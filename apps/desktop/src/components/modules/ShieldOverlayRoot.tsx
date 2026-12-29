@@ -71,8 +71,11 @@ export const ShieldOverlayRoot: React.FC = () => {
   const [, setTick] = useState(0);
 
   useEffect(() => {
+    const prevHtmlBg = document.documentElement.style.backgroundColor;
+    const prevBodyBg = document.body.style.background;
     document.documentElement.classList.add("dark");
     document.documentElement.style.colorScheme = "dark";
+    document.documentElement.style.backgroundColor = "transparent";
     document.body.style.background = "transparent";
 
     const syncFromStorage = () => setSnapshot(readStorageSnapshot());
@@ -94,6 +97,8 @@ export const ShieldOverlayRoot: React.FC = () => {
     }, 1000);
 
     return () => {
+      document.documentElement.style.backgroundColor = prevHtmlBg;
+      document.body.style.background = prevBodyBg;
       cleanupViolation();
       window.removeEventListener("storage", syncFromStorage);
       window.removeEventListener("focus", syncFromStorage);
