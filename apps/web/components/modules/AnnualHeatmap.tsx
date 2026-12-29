@@ -85,6 +85,7 @@ export function AnnualHeatmap({
                   width={CELL_SIZE}
                   height={CELL_SIZE}
                   rx={2}
+                  tabIndex={0}
                   fill={intensityColor(day.intensity)}
                   onPointerMove={(event) => handleMove(event, tip)}
                   onFocus={(event) => handleFocus(event, tip)}

@@ -154,7 +154,7 @@ export function SettingsPage({ onToast }: SettingsPageProps) {
       </div>
 
       <div style={{ marginTop: "32px" }}>
-        <Link href="/lost-flow" className="text-link is-subtle">
+        <Link href="/lost-flow" prefetch={false} className="text-link is-subtle">
           404
         </Link>
       </div>

@@ -664,6 +664,7 @@
   .text-link,
   .nav-link,
   .ratio-btn,
+  .line-input,
   .menu-item,
   .task-title-btn,
   .check-btn,
@@ -671,9 +672,17 @@
     min-height: 44px;
   }
 
+  .btn-primary,
+  .text-link,
+  .nav-link,
+  .ratio-btn,
   .icon-btn,
   .check-btn {
     min-width: 44px;
+  }
+
+  .nav-link {
+    justify-content: center;
   }
 }
 

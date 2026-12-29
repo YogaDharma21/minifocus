@@ -95,16 +95,28 @@ function sanitizeSessions(raw: unknown): Session[] {
     const candidate = item as Record<string, unknown>;
     if (
       typeof candidate.id !== "string" ||
-      typeof candidate.date !== "string" ||
       typeof candidate.duration !== "number" ||
       !Number.isFinite(candidate.duration) ||
       candidate.duration < 0
     ) {
       continue;
     }
+    let date = "";
+    if (typeof candidate.date === "string" && candidate.date) {
+      date = candidate.date;
+    } else if (
+      typeof candidate.timestamp === "number" &&
+      Number.isFinite(candidate.timestamp)
+    ) {
+      const parsed = new Date(candidate.timestamp);
+      if (!Number.isNaN(parsed.getTime())) {
+        date = parsed.toISOString();
+      }
+    }
+    if (!date) continue;
     const session: Session = {
       id: candidate.id,
-      date: candidate.date,
+      date,
       duration: candidate.duration,
       mode: typeof candidate.mode === "string" ? candidate.mode : "FLOW",
     };
