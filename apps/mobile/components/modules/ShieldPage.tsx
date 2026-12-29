@@ -1,1052 +1,206 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet, AppState, Platform, Modal, Image } from 'react-native';
-import { useAppStore } from '@/lib/store';
-import { useTheme } from '@/context/ThemeContext';
-import { isBlockingRequired } from '@/lib/shield';
+import React, { useMemo, useState } from 'react';
 import {
-  getNativeShieldStatus,
-  openAccessibilitySettings,
-  openAppDetailsSettings,
-  openBatteryOptimizationSettings,
-  openOverlaySettings,
-  openUsageAccessSettings,
-  type NativeShieldStatus,
-} from '@/lib/shieldService';
-import { getInstalledApps, type InstalledShieldApp } from '@/modules/shield';
-import { getApplicationIconAsync } from 'expo-intent-launcher';
-import { Shield, ShieldCheck, ShieldAlert, Plus, X, Globe, Smartphone, Lock, Check, Search } from 'lucide-react-native';
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { CloseIcon } from '@/components/ui/Icons';
+import { ZenSwitch } from '@/components/ui/ZenSwitch';
+import { Palette, Radius, monoFontFamily, sansFontFamily } from '@/constants/theme';
+import { useAppStore } from '@/lib/store';
 
-type ThemeColors = {
-  text: string;
-  mutedText: string;
-  muted: string;
-  border: string;
-  primary: string;
-  primaryText: string;
-};
-
-const appIconCache = new Map<string, string | null>();
-
-function ShieldAppIcon({
-  packageName,
-  label,
-  colors,
-  size = 36,
-}: {
-  packageName: string;
-  label: string;
-  colors: ThemeColors;
-  size?: number;
-}) {
-  const [iconUri, setIconUri] = useState<string | null>(() => appIconCache.get(packageName) ?? null);
-
-  useEffect(() => {
-    if (appIconCache.has(packageName)) return;
-    let cancelled = false;
-    getApplicationIconAsync(packageName)
-      .then((uri) => {
-        appIconCache.set(packageName, uri || null);
-        if (!cancelled && uri) setIconUri(uri);
-      })
-      .catch(() => {
-        appIconCache.set(packageName, null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [packageName]);
-
-  if (iconUri) {
-    return (
-      <Image
-        source={{ uri: iconUri }}
-        style={{ width: size, height: size, borderRadius: 10 }}
-        resizeMode="cover"
-      />
-    );
-  }
-
-  const initial = (label || packageName || '?').trim().charAt(0).toUpperCase();
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 10,
-        backgroundColor: colors.muted,
-        borderWidth: 1,
-        borderColor: colors.border,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Text style={{ color: colors.text, fontWeight: '700', fontSize: size * 0.45 }}>{initial}</Text>
-    </View>
-  );
+interface ShieldRuleRow {
+  kind: 'site' | 'app';
+  value: string;
 }
 
-function SiteIcon({ domain, colors }: { domain: string; colors: ThemeColors }) {
-  const [failed, setFailed] = useState(false);
-  const cleanDomain = domain.replace(/^https?:\/\//i, '').split('/')[0].trim();
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${cleanDomain}&sz=64`;
-
-  if (failed) {
-    const initial = cleanDomain.charAt(0).toUpperCase() || 'W';
-    return (
-      <View
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: 8,
-          backgroundColor: colors.muted,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>{initial}</Text>
-      </View>
-    );
-  }
-
-  return (
-    <Image
-      source={{ uri: faviconUrl }}
-      style={{ width: 32, height: 32, borderRadius: 8 }}
-      onError={() => setFailed(true)}
-      resizeMode="cover"
-    />
-  );
-}
-
-function BlockedAppRow({
-  packageName,
-  label,
-  colors,
-  onRemove,
-  disabled = false,
-}: {
-  packageName: string;
-  label: string;
-  colors: ThemeColors;
-  onRemove: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <View
-      style={[
-        styles.listRow,
-        styles.listRowWithIcon,
-        { backgroundColor: colors.muted, borderColor: colors.border },
-      ]}
-    >
-      <ShieldAppIcon packageName={packageName} label={label} colors={colors} size={36} />
-      <View style={styles.appRowMeta}>
-        <Text style={[styles.listText, { color: colors.text }]} numberOfLines={1}>
-          {label}
-        </Text>
-        <Text style={[styles.appPkgText, { color: colors.mutedText }]} numberOfLines={1}>
-          {packageName}
-        </Text>
-      </View>
-      <TouchableOpacity
-        onPress={disabled ? undefined : onRemove}
-        disabled={disabled}
-        hitSlop={8}
-        style={{ opacity: disabled ? 0.4 : 1 }}
-      >
-        {disabled ? (
-          <Lock size={14} color={colors.mutedText} />
-        ) : (
-          <X size={16} color={colors.mutedText} />
-        )}
-      </TouchableOpacity>
-    </View>
-  );
-}
-
-function InstalledAppRow({
-  app,
-  blocked,
-  colors,
-  onToggle,
-  disabled = false,
-}: {
-  app: InstalledShieldApp;
-  blocked: boolean;
-  colors: ThemeColors;
-  onToggle: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <TouchableOpacity
-      style={[
-        styles.pickerAppRow,
-        {
-          backgroundColor: colors.muted,
-          borderColor: blocked ? colors.primary : colors.border,
-          opacity: disabled ? 0.5 : 1,
-        },
-      ]}
-      onPress={disabled ? undefined : onToggle}
-      disabled={disabled}
-      activeOpacity={0.7}
-    >
-      <ShieldAppIcon packageName={app.packageName} label={app.label} colors={colors} size={36} />
-      <View style={styles.appRowMeta}>
-        <Text style={[styles.pickerAppName, { color: colors.text }]} numberOfLines={1}>
-          {app.label}
-        </Text>
-        <Text style={[styles.pickerAppPkg, { color: colors.mutedText }]} numberOfLines={1}>
-          {app.packageName}
-        </Text>
-      </View>
-      <View
-        style={[
-          styles.pickerCheck,
-          {
-            backgroundColor: blocked ? colors.primary : 'transparent',
-            borderColor: blocked ? colors.primary : colors.border,
-          },
-        ]}
-      >
-        {blocked ? <Check size={14} color={colors.primaryText} strokeWidth={3} /> : null}
-      </View>
-    </TouchableOpacity>
-  );
-}
-
+// Native Android ShieldService enforces blockedApps while site entries stay persisted for cross-platform parity.
 export function ShieldPage() {
-  const { colors } = useTheme();
-  const {
-    shield,
-    setShieldEnabled,
-    setUrlBlocking,
-    addBlockedSite,
-    removeBlockedSite,
-    addAllowedSite,
-    removeAllowedSite,
-    addBlockedApp,
-    removeBlockedApp,
-    isActive,
-    timerState,
-    soundEnabled,
-    musicEnabled,
-  } = useAppStore();
+  const { shield, setShieldEnabled, addShieldRule, removeShieldRule } = useAppStore();
+  const [draft, setDraft] = useState('');
+  const [inputFocused, setInputFocused] = useState(false);
 
-  const isStrictLocked = isActive && timerState === 'FLOW';
+  const items = useMemo<ShieldRuleRow[]>(() => {
+    const sites = shield.blockedSites.map((value) => ({ kind: 'site' as const, value }));
+    const apps = shield.blockedApps.map((value) => ({ kind: 'app' as const, value }));
+    return [...sites, ...apps];
+  }, [shield.blockedApps, shield.blockedSites]);
 
-  const [listTab, setListTab] = useState<'blocked' | 'allowed'>('blocked');
-  const [siteInput, setSiteInput] = useState('');
-  const [nativeStatus, setNativeStatus] = useState<NativeShieldStatus | null>(() =>
-    getNativeShieldStatus(),
-  );
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [installedApps, setInstalledApps] = useState<InstalledShieldApp[]>([]);
-  const [appSearch, setAppSearch] = useState('');
-  const [installedLabels, setInstalledLabels] = useState<Record<string, string>>(() => {
-    if (Platform.OS !== 'android') return {};
-    try {
-      const labels: Record<string, string> = {};
-      for (const app of getInstalledApps()) labels[app.packageName] = app.label;
-      return labels;
-    } catch {
-      // Installed list unavailable (e.g. Expo Go): fall back to package names.
-      return {};
-    }
-  });
-
-  const enforcing = isBlockingRequired(shield.enabled, isActive, timerState);
-  const setupDoneCount = [
-    nativeStatus?.hasUsageAccess,
-    nativeStatus?.canDrawOverlays,
-    nativeStatus?.ignoringBatteryOptimizations,
-    nativeStatus?.accessibilityEnabled,
-  ].filter(Boolean).length;
-
-  const refreshNativeStatus = useCallback(() => setNativeStatus(getNativeShieldStatus()), []);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') refreshNativeStatus();
-    });
-    return () => sub.remove();
-  }, [refreshNativeStatus]);
-
-  const handleAddSite = () => {
-    if (isStrictLocked) return;
-    const value = siteInput.trim();
-    if (!value) return;
-    if (listTab === 'blocked') addBlockedSite(value);
-    else addAllowedSite(value);
-    setSiteInput('');
+  const handleAdd = () => {
+    const clean = draft.trim();
+    if (!clean) return;
+    addShieldRule(clean);
+    setDraft('');
   };
-
-  const sites = listTab === 'blocked' ? shield.blockedSites : shield.allowedSites;
-
-  const openAppPicker = () => {
-    if (isStrictLocked) return;
-    setInstalledApps(getInstalledApps());
-    setAppSearch('');
-    setPickerOpen(true);
-  };
-
-  const filteredApps = useMemo(() => {
-    const q = appSearch.trim().toLowerCase();
-    if (!q) return installedApps;
-    return installedApps.filter(
-      (a) => a.label.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q),
-    );
-  }, [installedApps, appSearch]);
 
   return (
     <ScrollView
       contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      {/* ── STATUS CARD (matching reference squircle card style) ── */}
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.statusCardHeader}>
-          <View style={styles.statusLeft}>
-            <View
-              style={[
-                styles.statusIconCircle,
-                { backgroundColor: enforcing ? colors.emeraldBg : colors.muted },
-              ]}
-            >
-              {shield.enabled ? (
-                <ShieldCheck size={22} color={enforcing ? colors.emerald : colors.text} />
-              ) : (
-                <ShieldAlert size={22} color={colors.mutedText} />
-              )}
-            </View>
-            <View>
-              <Text style={[styles.statusHeroTitle, { color: colors.text }]}>
-                {shield.enabled ? (enforcing ? 'Shield Enforcing' : 'Shield Armed') : 'Shield Inactive'}
-              </Text>
-              <Text style={[styles.statusHeroSub, { color: colors.mutedText }]}>
-                {enforcing
-                  ? 'Zero distractions allowed right now'
-                  : 'Activates during active Flow sessions'}
-              </Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={[
-              styles.switchTrack,
-              {
-                backgroundColor: shield.enabled ? colors.primary : colors.muted,
-                opacity: isStrictLocked ? 0.6 : 1,
-              },
-            ]}
-            onPress={() => {
-              if (isStrictLocked) return;
-              setShieldEnabled(!shield.enabled);
-            }}
-            disabled={isStrictLocked}
-            activeOpacity={0.8}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: shield.enabled, disabled: isStrictLocked }}
-          >
-            <View
-              style={[
-                styles.switchThumb,
-                {
-                  backgroundColor: shield.enabled ? colors.primaryText : colors.mutedText,
-                  transform: [{ translateX: shield.enabled ? 18 : 2 }],
-                },
-              ]}
-            />
-          </TouchableOpacity>
-        </View>
-
-        {isStrictLocked ? (
-          <View style={[styles.lockedHintRow, { borderTopColor: colors.border }]}>
-            <Lock size={12} color={colors.mutedText} />
-            <Text style={[styles.lockedHintText, { color: colors.mutedText }]}>
-              Locked during active flow session
-            </Text>
-          </View>
-        ) : null}
+      <View style={styles.toggleRow}>
+        <Text style={styles.toggleLabel}>Focus Shield</Text>
+        <ZenSwitch
+          value={shield.enabled}
+          accessibilityLabel="Toggle Focus Shield"
+          onPress={() => setShieldEnabled(!shield.enabled)}
+        />
       </View>
 
-      {/* ── WEBSITES SECTION ── */}
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.sectionHeader}>
-          <Globe size={18} color={colors.text} />
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Websites</Text>
-        </View>
+      <View style={styles.addRow}>
+        <TextInput
+          value={draft}
+          onChangeText={setDraft}
+          onFocus={() => setInputFocused(true)}
+          onBlur={() => setInputFocused(false)}
+          onSubmitEditing={handleAdd}
+          placeholder="Add site or app"
+          placeholderTextColor={Palette.subtleText}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="done"
+          accessibilityLabel="Add site or app"
+          style={[
+            styles.input,
+            inputFocused ? styles.inputFocused : undefined,
+          ]}
+        />
+        <Pressable
+          onPress={handleAdd}
+          accessibilityRole="button"
+          accessibilityLabel="Add"
+          style={styles.addBtn}
+        >
+          <Text style={styles.addBtnText}>Add</Text>
+        </Pressable>
+      </View>
 
-        <View style={styles.tabRow}>
-          <TouchableOpacity
-            style={[
-              styles.tabBtn,
-              {
-                backgroundColor: listTab === 'blocked' ? colors.muted : 'transparent',
-                borderColor: listTab === 'blocked' ? colors.text : colors.border,
-              },
-            ]}
-            onPress={() => setListTab('blocked')}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                { color: listTab === 'blocked' ? colors.text : colors.mutedText },
-              ]}
-            >
-              Blocked ({shield.blockedSites.length})
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.tabBtn,
-              {
-                backgroundColor: listTab === 'allowed' ? colors.muted : 'transparent',
-                borderColor: listTab === 'allowed' ? colors.text : colors.border,
-              },
-            ]}
-            onPress={() => setListTab('allowed')}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                { color: listTab === 'allowed' ? colors.text : colors.mutedText },
-              ]}
-            >
-              Allowed ({shield.allowedSites.length})
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.inputRow}>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.muted,
-                borderColor: colors.border,
-                color: colors.text,
-                opacity: isStrictLocked ? 0.6 : 1,
-              },
-            ]}
-            placeholder={
-              isStrictLocked
-                ? 'Locked during active flow session'
-                : listTab === 'blocked'
-                  ? 'Block domain (twitter.com)...'
-                  : 'Allow domain...'
-            }
-            placeholderTextColor={colors.mutedText}
-            value={siteInput}
-            onChangeText={setSiteInput}
-            onSubmitEditing={handleAddSite}
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!isStrictLocked}
-          />
-          <TouchableOpacity
-            style={[
-              styles.addBtn,
-              {
-                backgroundColor: colors.text,
-                opacity: isStrictLocked ? 0.4 : 1,
-              },
-            ]}
-            onPress={handleAddSite}
-            disabled={isStrictLocked}
-            activeOpacity={0.8}
-          >
-            {isStrictLocked ? (
-              <Lock size={16} color={colors.background} />
-            ) : (
-              <Plus size={18} color={colors.background} />
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {sites.length === 0 ? (
-          <Text style={[styles.emptyText, { color: colors.mutedText }]}>
-            {listTab === 'blocked' ? 'No blocked sites yet.' : 'No allowed overrides.'}
-          </Text>
-        ) : (
-          <View style={styles.list}>
-            {sites.map((site) => (
+      <View>
+        {items.length > 0 ? (
+          items.map((item, index) => {
+            const isLast = index === items.length - 1;
+            return (
               <View
-                key={site}
-                style={[
-                  styles.listRow,
-                  styles.listRowWithIcon,
-                  { backgroundColor: colors.muted, borderColor: colors.border },
-                ]}
+                key={`${item.kind}:${item.value}`}
+                style={[styles.row, isLast ? styles.lastRow : undefined]}
               >
-                <SiteIcon domain={site} colors={colors} />
-                <Text style={[styles.listText, { color: colors.text }]} numberOfLines={1}>
-                  {site}
+                <Text style={styles.itemText} numberOfLines={1}>
+                  {item.value}
                 </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    if (isStrictLocked) return;
-                    listTab === 'blocked' ? removeBlockedSite(site) : removeAllowedSite(site);
-                  }}
-                  disabled={isStrictLocked}
-                  hitSlop={8}
-                  style={{ opacity: isStrictLocked ? 0.4 : 1 }}
+                <Pressable
+                  onPress={() => removeShieldRule(item.value, item.kind)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${item.value}`}
+                  style={styles.iconBtn}
                 >
-                  {isStrictLocked ? (
-                    <Lock size={14} color={colors.mutedText} />
-                  ) : (
-                    <X size={16} color={colors.mutedText} />
-                  )}
-                </TouchableOpacity>
+                  <CloseIcon size={14} color={Palette.subtleText} />
+                </Pressable>
               </View>
-            ))}
-          </View>
-        )}
-
-        <TouchableOpacity
-          style={[
-            styles.toggleRow,
-            styles.urlToggleRow,
-            {
-              backgroundColor: colors.muted,
-              borderColor: colors.border,
-              opacity: isStrictLocked ? 0.6 : 1,
-            },
-          ]}
-          onPress={() => {
-            if (isStrictLocked) return;
-            setUrlBlocking(!shield.urlBlocking);
-          }}
-          disabled={isStrictLocked}
-          activeOpacity={0.7}
-        >
-          <View style={styles.toggleText}>
-            <Globe size={18} color={shield.urlBlocking ? colors.text : colors.mutedText} />
-            <View style={styles.toggleCopy}>
-              <Text style={[styles.toggleTitle, { color: colors.text }]}>Block sites in browsers</Text>
-              <Text style={[styles.toggleSubtitle, { color: colors.mutedText }]}>
-                Catches blocked domains in browser address bars.
-              </Text>
-            </View>
-          </View>
-          <View
-            style={[
-              styles.switchTrack,
-              { backgroundColor: shield.urlBlocking ? colors.primary : colors.card },
-            ]}
-          >
-            <View
-              style={[
-                styles.switchThumb,
-                {
-                  backgroundColor: shield.urlBlocking ? colors.primaryText : colors.mutedText,
-                  transform: [{ translateX: shield.urlBlocking ? 18 : 2 }],
-                },
-              ]}
-            />
-          </View>
-        </TouchableOpacity>
-      </View>
-
-      {/* ── APPS SECTION ── */}
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.sectionHeader}>
-          <Smartphone size={18} color={colors.text} />
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Apps</Text>
-        </View>
-        <Text style={[styles.noteText, { color: colors.mutedText }]}>
-          These apps are blocked while a Flow session is active.
-        </Text>
-
-        <TouchableOpacity
-          style={[
-            styles.browseBtn,
-            styles.browseBtnTop,
-            {
-              backgroundColor: colors.muted,
-              borderColor: colors.border,
-              opacity: nativeStatus?.supported && !isStrictLocked ? 1 : 0.5,
-            },
-          ]}
-          onPress={openAppPicker}
-          disabled={!nativeStatus?.supported || isStrictLocked}
-          activeOpacity={0.7}
-        >
-          {isStrictLocked ? (
-            <Lock size={15} color={colors.mutedText} />
-          ) : (
-            <Search size={16} color={colors.text} />
-          )}
-          <Text
-            style={[
-              styles.browseBtnText,
-              { color: isStrictLocked ? colors.mutedText : colors.text },
-            ]}
-          >
-            {isStrictLocked ? 'Locked during active flow session' : 'Browse installed apps'}
-          </Text>
-        </TouchableOpacity>
-        {!nativeStatus?.supported ? (
-          <Text style={[styles.subNoteText, { color: colors.mutedText }]}>
-            Needs the dev build to read the installed app list.
-          </Text>
-        ) : null}
-
-        {shield.blockedApps.length === 0 ? (
-          <Text style={[styles.emptyText, { color: colors.mutedText }]}>No blocked apps yet.</Text>
+            );
+          })
         ) : (
-          <View style={styles.list}>
-            {shield.blockedApps.map((app) => (
-              <BlockedAppRow
-                key={app}
-                packageName={app}
-                label={installedLabels[app] ?? app}
-                colors={colors}
-                disabled={isStrictLocked}
-                onRemove={() => {
-                  if (isStrictLocked) return;
-                  removeBlockedApp(app);
-                }}
-              />
-            ))}
-          </View>
+          <Text style={styles.emptyText}>No blocked items</Text>
         )}
       </View>
-
-      {Platform.OS === 'android' ? (
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.sectionHeader}>
-            <Lock size={18} color={colors.text} />
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Device blocking</Text>
-          </View>
-          <Text style={[styles.noteText, { color: colors.mutedText }]}>
-            {nativeStatus?.expoGo
-              ? 'Expo Go cannot run the blocking service. Cloud-build the dev client to enable it.'
-              : setupDoneCount === 4
-                ? 'Setup complete. The service enforces while a Flow session is active.'
-                : `Setup ${setupDoneCount}/4. Grant every item below before your first blocked session.`}
-          </Text>
-
-          <View style={styles.statusList}>
-            <View style={styles.statusRow}>
-              <Text style={[styles.statusLabel, { color: colors.mutedText }]}>Usage access</Text>
-              <Text
-                style={[
-                  styles.statusValue,
-                  { color: nativeStatus?.hasUsageAccess ? colors.emerald : colors.mutedText },
-                ]}
-              >
-                {nativeStatus?.hasUsageAccess ? 'Granted' : 'Not granted'}
-              </Text>
-            </View>
-            <View style={styles.statusRow}>
-              <Text style={[styles.statusLabel, { color: colors.mutedText }]}>Overlay permission</Text>
-              <Text
-                style={[
-                  styles.statusValue,
-                  { color: nativeStatus?.canDrawOverlays ? colors.emerald : colors.mutedText },
-                ]}
-              >
-                {nativeStatus?.canDrawOverlays ? 'Granted' : 'Not granted'}
-              </Text>
-            </View>
-            <View style={styles.statusRow}>
-              <Text style={[styles.statusLabel, { color: colors.mutedText }]}>Battery limits</Text>
-              <Text
-                style={[
-                  styles.statusValue,
-                  { color: nativeStatus?.ignoringBatteryOptimizations ? colors.emerald : colors.mutedText },
-                ]}
-              >
-                {nativeStatus?.ignoringBatteryOptimizations ? 'Unrestricted' : 'Restricted'}
-              </Text>
-            </View>
-            <View style={styles.statusRow}>
-              <Text style={[styles.statusLabel, { color: colors.mutedText }]}>Accessibility</Text>
-              <Text
-                style={[
-                  styles.statusValue,
-                  { color: nativeStatus?.accessibilityEnabled ? colors.emerald : colors.mutedText },
-                ]}
-              >
-                {nativeStatus?.accessibilityEnabled ? 'Enabled' : 'Disabled'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.permRow}>
-            <TouchableOpacity
-              style={[styles.permBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
-              onPress={() => void openUsageAccessSettings().finally(refreshNativeStatus)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.permBtnText, { color: colors.text }]}>Usage access</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.permBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
-              onPress={() => void openOverlaySettings().finally(refreshNativeStatus)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.permBtnText, { color: colors.text }]}>Overlay</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.permBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
-              onPress={() => void openBatteryOptimizationSettings().finally(refreshNativeStatus)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.permBtnText, { color: colors.text }]}>Battery</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.permBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
-              onPress={() => void openAccessibilitySettings().finally(refreshNativeStatus)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.permBtnText, { color: colors.text }]}>Accessibility</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      ) : null}
-
-      <Modal visible={pickerOpen} animationType="slide" onRequestClose={() => setPickerOpen(false)}>
-        <View style={[styles.pickerContainer, { backgroundColor: colors.background }]}>
-          <View style={styles.pickerHeader}>
-            <Text style={[styles.pickerTitle, { color: colors.text }]}>Installed apps</Text>
-            <TouchableOpacity
-              style={[styles.pickerDoneBtn, { backgroundColor: colors.text }]}
-              onPress={() => setPickerOpen(false)}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.pickerDoneText, { color: colors.background }]}>Done</Text>
-            </TouchableOpacity>
-          </View>
-          <View
-            style={[
-              styles.pickerSearchRow,
-              { backgroundColor: colors.muted, borderColor: colors.border },
-            ]}
-          >
-            <Search size={16} color={colors.mutedText} />
-            <TextInput
-              style={[styles.pickerSearchInput, { color: colors.text }]}
-              placeholder="Search apps..."
-              placeholderTextColor={colors.mutedText}
-              value={appSearch}
-              onChangeText={setAppSearch}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-          <ScrollView contentContainerStyle={styles.pickerList}>
-            {filteredApps.map((app) => {
-              const blocked = shield.blockedApps.includes(app.packageName);
-              return (
-                <InstalledAppRow
-                  key={app.packageName}
-                  app={app}
-                  blocked={blocked}
-                  colors={colors}
-                  disabled={isStrictLocked}
-                  onToggle={() => {
-                    if (isStrictLocked) return;
-                    blocked ? removeBlockedApp(app.packageName) : addBlockedApp(app.packageName);
-                  }}
-                />
-              );
-            })}
-            {filteredApps.length === 0 ? (
-              <Text style={[styles.emptyText, { color: colors.mutedText }]}>No apps found.</Text>
-            ) : null}
-          </ScrollView>
-        </View>
-      </Modal>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 160,
-    gap: 14,
-  },
-  section: {
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 18,
-    gap: 14,
-  },
-  statusCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statusLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    flex: 1,
-  },
-  statusIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  statusHeroTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  statusHeroSub: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  lockedHintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    marginTop: 2,
-  },
-  lockedHintText: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  noteText: {
-    fontSize: 12,
-    lineHeight: 16,
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 36,
+    paddingBottom: 28,
+    backgroundColor: Palette.background,
   },
   toggleRow: {
+    minHeight: 60,
+    paddingBottom: 10,
+    marginBottom: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
+    gap: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.borderSubtle,
   },
-  urlToggleRow: {
-    marginTop: 4,
-  },
-  toggleText: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-    marginRight: 10,
-  },
-  toggleCopy: {
-    flex: 1,
-  },
-  toggleTitle: {
+  toggleLabel: {
+    fontFamily: sansFontFamily,
     fontSize: 14,
-    fontWeight: '600',
+    color: Palette.text,
   },
-  toggleSubtitle: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  switchTrack: {
-    width: 42,
-    height: 24,
-    borderRadius: 12,
-    justifyContent: 'center',
-  },
-  switchThumb: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-  },
-  tabRow: {
+  addRow: {
     flexDirection: 'row',
-    gap: 8,
-  },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  tabText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  inputRow: {
-    flexDirection: 'row',
-    gap: 8,
+    alignItems: 'flex-end',
+    gap: 12,
+    marginBottom: 24,
   },
   input: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
+    minHeight: 44,
+    paddingHorizontal: 2,
+    paddingVertical: 8,
+    fontFamily: monoFontFamily,
+    fontSize: 13,
+    color: Palette.text,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.border,
+  },
+  inputFocused: {
+    borderBottomColor: Palette.ring,
   },
   addBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  list: {
-    gap: 8,
+  addBtnText: {
+    fontFamily: sansFontFamily,
+    fontSize: 13,
+    color: Palette.mutedText,
   },
-  listRow: {
+  row: {
+    minHeight: 48,
+    paddingVertical: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
+    gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.borderSubtle,
   },
-  listRowWithIcon: {
-    gap: 12,
+  lastRow: {
+    borderBottomWidth: 0,
   },
-  listText: {
+  itemText: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
+    minWidth: 0,
+    fontFamily: monoFontFamily,
+    fontSize: 13,
+    color: Palette.mutedText,
   },
-  appRowMeta: {
-    flex: 1,
-    gap: 2,
-  },
-  appPkgText: {
-    fontSize: 11,
+  iconBtn: {
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   emptyText: {
+    fontFamily: sansFontFamily,
     fontSize: 13,
-    fontStyle: 'italic',
-    paddingVertical: 8,
-  },
-  browseBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  browseBtnTop: {
-    marginTop: 4,
-  },
-  browseBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  subNoteText: {
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  statusList: {
-    gap: 8,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  statusLabel: {
-    fontSize: 13,
-  },
-  statusValue: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  permRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 6,
-  },
-  permBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  permBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  pickerContainer: {
-    flex: 1,
-    paddingTop: 50,
-    paddingHorizontal: 20,
-  },
-  pickerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  pickerTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  pickerDoneBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  pickerDoneText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  pickerSearchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 14,
-  },
-  pickerSearchInput: {
-    flex: 1,
-    fontSize: 14,
-  },
-  pickerList: {
-    gap: 8,
-    paddingBottom: 40,
-  },
-  pickerAppRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  pickerAppName: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  pickerAppPkg: {
-    fontSize: 11,
-  },
-  pickerCheck: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    justifyContent: 'center',
-    alignItems: 'center',
+    color: Palette.subtleText,
+    paddingVertical: 20,
   },
 });

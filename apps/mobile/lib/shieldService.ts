@@ -7,7 +7,6 @@ import {
   canDrawOverlays,
   drainViolations,
   hasUsageAccess,
-  isAccessibilityEnabled,
   isFocusShieldAvailable,
   isIgnoringBatteryOptimizations,
   isServiceRunning,
@@ -21,7 +20,7 @@ export function isExpoGo(): boolean {
   return Constants.appOwnership === 'expo';
 }
 
-/** True only in an Android dev/production build where the native module is linked. */
+/** True only in an Android dev or production build with the native module linked. */
 export function isNativeShieldSupported(): boolean {
   return Platform.OS === 'android' && !isExpoGo() && isFocusShieldAvailable();
 }
@@ -33,7 +32,6 @@ export interface NativeShieldStatus {
   canDrawOverlays: boolean;
   serviceRunning: boolean;
   ignoringBatteryOptimizations: boolean;
-  accessibilityEnabled: boolean;
   notificationsEnabled: boolean;
 }
 
@@ -46,7 +44,6 @@ export function getNativeShieldStatus(): NativeShieldStatus {
     canDrawOverlays: supported && canDrawOverlays(),
     serviceRunning: supported && isServiceRunning(),
     ignoringBatteryOptimizations: supported && isIgnoringBatteryOptimizations(),
-    accessibilityEnabled: supported && isAccessibilityEnabled(),
     notificationsEnabled: supported ? areNotificationsEnabled() : true,
   };
 }
@@ -56,7 +53,7 @@ export async function openUsageAccessSettings(): Promise<void> {
   try {
     await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.USAGE_ACCESS_SETTINGS);
   } catch {
-    // Settings screen unavailable (e.g. iOS or restricted device).
+    // Settings screen unavailable on this device.
   }
 }
 
@@ -67,7 +64,7 @@ export async function openOverlaySettings(): Promise<void> {
       data: `package:${Application.applicationId ?? ''}`,
     });
   } catch {
-    // Settings screen unavailable.
+    // Settings screen unavailable on this device.
   }
 }
 
@@ -79,16 +76,7 @@ export async function openBatteryOptimizationSettings(): Promise<void> {
       { data: `package:${Application.applicationId ?? ''}` },
     );
   } catch {
-    // Settings screen unavailable.
-  }
-}
-
-export async function openAccessibilitySettings(): Promise<void> {
-  if (Platform.OS !== 'android') return;
-  try {
-    await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.ACCESSIBILITY_SETTINGS);
-  } catch {
-    // Settings screen unavailable.
+    // Settings screen unavailable on this device.
   }
 }
 
@@ -100,13 +88,13 @@ export async function openAppDetailsSettings(): Promise<void> {
       { data: `package:${Application.applicationId ?? ''}` },
     );
   } catch {
-    // Settings screen unavailable.
+    // Settings screen unavailable on this device.
   }
 }
 
 /**
  * Start or stop the native foreground blocking service to match current state.
- * No-op in Expo Go or without the required special-access grants.
+ * Pass false for urlBlocking and an empty allowedSites array to keep the 4-arg native signature stable.
  */
 export function syncShieldService(): void {
   if (!isNativeShieldSupported()) return;
@@ -114,25 +102,14 @@ export function syncShieldService(): void {
   const shouldRun =
     isBlockingRequired(shield.enabled, isActive, timerState) && hasUsageAccess() && canDrawOverlays();
   if (shouldRun) {
-    startShield(shield.blockedApps, shield.urlBlocking, shield.blockedSites, shield.allowedSites);
+    startShield(shield.blockedApps, false, shield.blockedSites, []);
   } else if (isServiceRunning()) {
     stopShield();
   }
 }
 
-/** Drain violations recorded while the app was backgrounded into distractions. */
+/** Drain queued native violations without storing removed distraction rows. */
 export function drainShieldViolations(): number {
   if (!isNativeShieldSupported()) return 0;
-  const violations = drainViolations();
-  if (violations.length === 0) return 0;
-  const { addDistraction } = useAppStore.getState();
-  for (const v of violations) {
-    if (v.kind === 'site') {
-      addDistraction(v.match || 'Blocked Site');
-    } else {
-      const target = v.match || v.packageName;
-      addDistraction(target ? `Shield Blocked App: ${target}` : 'Shield Blocked App');
-    }
-  }
-  return violations.length;
+  return drainViolations().length;
 }

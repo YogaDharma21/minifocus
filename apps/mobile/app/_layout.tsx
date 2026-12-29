@@ -4,27 +4,28 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState } from 'react-native';
 import 'react-native-reanimated';
-import { ThemeProvider, useTheme } from '@/context/ThemeContext';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { PermissionGate } from '@/components/modules/PermissionGate';
-import { getNativeShieldStatus, isNativeShieldSupported, type NativeShieldStatus } from '@/lib/shieldService';
-import { useAppStore } from '@/lib/store';
+import { Palette } from '@/constants/theme';
+import {
+  getNativeShieldStatus,
+  isNativeShieldSupported,
+  type NativeShieldStatus,
+} from '@/lib/shieldService';
 
 function readShieldGate(): { gate: 'app' | 'gate'; status: NativeShieldStatus | null } {
   if (!isNativeShieldSupported()) {
     return { gate: 'app', status: null };
   }
   const next = getNativeShieldStatus();
-  const needAccessibility = useAppStore.getState().shield.urlBlocking;
   const ok =
     next.hasUsageAccess &&
     next.canDrawOverlays &&
-    next.ignoringBatteryOptimizations &&
-    (!needAccessibility || next.accessibilityEnabled);
+    next.ignoringBatteryOptimizations;
   return { gate: ok ? 'app' : 'gate', status: next };
 }
 
 function RootLayoutContent() {
-  const { themeMode } = useTheme();
   const [gate, setGate] = React.useState(() => readShieldGate());
 
   const refreshGate = React.useCallback(() => {
@@ -35,12 +36,8 @@ function RootLayoutContent() {
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') refreshGate();
     });
-    const unsub = useAppStore.subscribe((state, prev) => {
-      if (state.shield.urlBlocking !== prev.shield.urlBlocking) refreshGate();
-    });
     return () => {
       sub.remove();
-      unsub();
     };
   }, [refreshGate]);
 
@@ -49,22 +46,25 @@ function RootLayoutContent() {
       <>
         <PermissionGate
           status={gate.status}
-          urlBlocking={useAppStore.getState().shield.urlBlocking}
           onRefresh={refreshGate}
           onContinue={() => setGate((prev) => ({ ...prev, gate: 'app' }))}
-          onSkipUrlBlocking={() => useAppStore.getState().setUrlBlocking(false)}
         />
-        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <StatusBar style="light" />
       </>
     );
   }
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: Palette.background },
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
-      <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style="light" />
     </>
   );
 }

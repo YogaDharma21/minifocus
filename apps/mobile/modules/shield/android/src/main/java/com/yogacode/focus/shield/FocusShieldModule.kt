@@ -86,19 +86,6 @@ class FocusShieldModule : Module() {
       return@Function true
     }
 
-    Function("isAccessibilityEnabled") {
-      val context = appContext.reactContext ?: return@Function false
-      val expected = android.content.ComponentName(
-        context.packageName,
-        ShieldAccessibilityService::class.java.name,
-      ).flattenToString()
-      val enabled = android.provider.Settings.Secure.getString(
-        context.contentResolver,
-        android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-      ) ?: return@Function false
-      return@Function enabled.split(":").any { it.equals(expected, ignoreCase = true) }
-    }
-
     Function("areNotificationsEnabled") {
       val context = appContext.reactContext ?: return@Function false
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

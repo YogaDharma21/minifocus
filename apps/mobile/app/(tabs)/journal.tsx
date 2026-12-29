@@ -1,24 +1,18 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { StatsJournal } from '@/components/modules/StatsJournal';
+import { Palette } from '@/constants/theme';
 import { useAppStore } from '@/lib/store';
 
 export default function JournalScreen() {
-  const { setView, soundEnabled, musicEnabled } = useAppStore();
+  const { setView } = useAppStore();
 
   useEffect(() => {
     setView('JOURNAL');
-  }, []);
-
-  const miniPlayerVisible = soundEnabled && musicEnabled;
+  }, [setView]);
 
   return (
-    <View
-      style={[
-        styles.container,
-        { paddingBottom: miniPlayerVisible ? 160 : 104 },
-      ]}
-    >
+    <View style={styles.container}>
       <StatsJournal />
     </View>
   );
@@ -27,5 +21,6 @@ export default function JournalScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: Palette.background,
   },
 });

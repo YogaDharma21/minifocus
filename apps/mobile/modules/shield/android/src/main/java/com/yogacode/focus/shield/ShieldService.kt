@@ -91,7 +91,7 @@ class ShieldService : Service() {
     if (intent?.action == ACTION_SHOW_URL) {
       val title = intent.getStringExtra(EXTRA_TITLE) ?: "Blocked by MiniFocus"
       val subtitle = intent.getStringExtra(EXTRA_SUBTITLE)
-        ?: "Stay in Flow — this site is on your block list."
+        ?: "Stay in Flow. This site is on your block list."
       urlBrowserPkg = intent.getStringExtra(EXTRA_PACKAGE)
       mainHandler?.post { showOverlayNow("url", title, subtitle, null, null) }
     }
@@ -190,7 +190,7 @@ class ShieldService : Service() {
         showOverlayNow(
           pkg,
           "$label blocked",
-          "Stay in Flow — $label is on your block list.",
+          "Stay in Flow. $label is on your block list.",
           pkg,
           pkg,
         )
