@@ -1,111 +1,85 @@
 "use client";
 
-import { BottomNavbar } from "@/components/layout/BottomNavbar";
-import { MediaPlayer } from "@/components/modules/MediaPlayer";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FocusTimer } from "@/components/modules/FocusTimer";
 import { TasksPage } from "@/components/modules/TasksPage";
 import { StatsJournal } from "@/components/modules/StatsJournal";
-import { DynamicIslandTimer } from "@/components/modules/DynamicIslandTimer";
-import { DeepFocusOverlay } from "@/components/modules/DeepFocusOverlay";
 import { SettingsPage } from "@/components/modules/SettingsPage";
-import { useAppStore } from "@/lib/store";
+import { useAppStore, type WebViewType } from "@/lib/store";
 import { useTimerEngine } from "@/lib/hooks";
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import { cn } from "@/lib/utils";
 
 const emptySubscribe = () => () => {};
 
+const NAV_ITEMS: { id: WebViewType; label: string }[] = [
+  { id: "focus", label: "Focus" },
+  { id: "tasks", label: "Tasks" },
+  { id: "stats", label: "Stats" },
+  { id: "settings", label: "Settings" },
+];
+
 export default function Page() {
-    useTimerEngine();
-    const currentView = useAppStore((s) => s.currentView);
-    const isActive = useAppStore((s) => s.isActive);
-    const deepFocusMode = useAppStore((s) => s.deepFocusMode);
-    const setDeepFocusMode = useAppStore((s) => s.setDeepFocusMode);
-    const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
-    const prevActiveRef = useRef(isActive);
+  useTimerEngine();
 
-    useEffect(() => {
-        if (isActive && !prevActiveRef.current && !deepFocusMode) {
-            setDeepFocusMode(true);
-        }
-        prevActiveRef.current = isActive;
-    }, [isActive, deepFocusMode, setDeepFocusMode]);
+  const currentView = useAppStore((s) => s.currentView);
+  const setView = useAppStore((s) => s.setView);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "f" || e.key === "F") {
-                const tag = (document.activeElement as HTMLElement)?.tagName?.toLowerCase();
-                if (tag === "input" || tag === "textarea" || tag === "select") {
-                    return;
-                }
-                setDeepFocusMode(!deepFocusMode);
-            }
-        };
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-        window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [deepFocusMode, setDeepFocusMode]);
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 2200);
+  }, []);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
-    if (!mounted) return null;
+  if (!mounted) {
+    return <div className="web-shell" />;
+  }
 
-    return (
-        <main className="relative min-h-screen overflow-x-clip bg-background text-foreground transition-colors duration-500">
-            {deepFocusMode && <DeepFocusOverlay />}
+  return (
+    <main className="web-shell">
+      <nav className="web-nav" aria-label="Web navigation">
+        {NAV_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className="nav-link"
+            aria-current={currentView === item.id ? "page" : undefined}
+            onClick={() => setView(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
 
-            <div className={cn(
-                "flex min-h-screen transition-opacity duration-300",
-                deepFocusMode && "opacity-0 pointer-events-none invisible"
-            )}>
-                <BottomNavbar />
-                
-                <div className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 md:px-28 pb-24 z-10 relative flex flex-col">
-                    <header className="relative flex items-center justify-between mb-8 gap-2">
-                        <div className="flex items-center gap-3">
-                            <img src="/icon-192.png" alt="MiniFocus Logo" className="w-8 h-8 rounded-lg object-contain shadow-sm" />
-                            <h1 className="text-xl font-bold tracking-tight opacity-90 hidden sm:block">
-                                MiniFocus
-                            </h1>
-                        </div>
+      {currentView === "focus" && <FocusTimer onToast={showToast} />}
+      {currentView === "tasks" && <TasksPage />}
+      {currentView === "stats" && <StatsJournal />}
+      {currentView === "settings" && <SettingsPage onToast={showToast} />}
 
-                        {currentView !== "FOCUS" && (
-                            <div className="absolute left-1/2 -translate-x-1/2 z-30">
-                                <DynamicIslandTimer />
-                            </div>
-                        )}
-
-                        <div className="flex items-center gap-1.5 sm:gap-2 relative z-30">
-                            <MediaPlayer />
-                        </div>
-                    </header>
-
-                    <div className="w-full flex-1 flex flex-col justify-center">
-                        {currentView === "FOCUS" && (
-                            <div className="flex-1 flex items-center justify-center min-h-[55vh]">
-                                <FocusTimer />
-                            </div>
-                        )}
-
-                        {currentView === "TASKS" && (
-                            <div className="max-w-2xl mx-auto w-full pb-8 pt-12">
-                                <TasksPage />
-                            </div>
-                        )}
-
-                        {currentView === "JOURNAL" && (
-                            <div className="max-w-2xl mx-auto w-full pb-8 pt-12">
-                                <StatsJournal />
-                            </div>
-                        )}
-
-                        {currentView === "SETTINGS" && (
-                            <div className="max-w-2xl mx-auto w-full pb-8 pt-12">
-                                <SettingsPage />
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </main>
-    );
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </main>
+  );
 }
