@@ -1,26 +1,15 @@
 import { useEffect, useState } from "react";
 import { AppStateData } from "../types";
 import {
+  getSafeHttpUrl,
   getStoredState,
   saveStoredState,
   subscribeToStateChanges,
   getEffectiveTimeLeft,
   isShieldEnforcing,
+  isUrlBlocked,
 } from "../lib/storage";
 import "../index.css";
-
-function getSafeHttpUrl(raw: string): string | null {
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.href;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 export function Blocked() {
   const [state, setState] = useState<AppStateData | null>(null);
@@ -55,7 +44,7 @@ export function Blocked() {
 
   useEffect(() => {
     if (!state || !safeTargetUrl) return;
-    if (!isShieldEnforcing(state)) {
+    if (!isShieldEnforcing(state) && isUrlBlocked(safeTargetUrl, state.shield.blockedSites)) {
       window.location.assign(safeTargetUrl);
     }
   }, [state, safeTargetUrl]);

@@ -1,11 +1,12 @@
 import {
   STORAGE_KEY,
+  getSafeHttpUrl,
   getStoredState,
   saveStoredState,
   getEffectiveTimeLeft,
   isShieldEnforcing,
+  isUrlBlocked,
   migrateState,
-  normalizeSite,
 } from "../lib/storage";
 import { AppStateData } from "../types";
 
@@ -15,45 +16,6 @@ const LEGACY_ALARMS = [
   "focus-pomodoro-work-end",
   "focus-schedule-check",
 ];
-
-function getSafeHttpUrl(raw: string): string | null {
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.href;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function isUrlBlocked(targetUrl: string, blockedSites: string[]): boolean {
-  if (
-    !targetUrl ||
-    targetUrl.startsWith("chrome://") ||
-    targetUrl.startsWith("chrome-extension://") ||
-    targetUrl.startsWith("about:") ||
-    targetUrl.startsWith("edge://")
-  ) {
-    return false;
-  }
-
-  let hostname = "";
-  try {
-    hostname = new URL(targetUrl).hostname.toLowerCase();
-  } catch {
-    hostname = targetUrl.toLowerCase();
-  }
-
-  const lowerUrl = targetUrl.toLowerCase();
-  return blockedSites.some((site) => {
-    const cleanSite = normalizeSite(site);
-    if (!cleanSite) return false;
-    return hostname.includes(cleanSite) || lowerUrl.includes(cleanSite);
-  });
-}
 
 async function enforceTabBlocking(state?: AppStateData): Promise<void> {
   if (typeof chrome === "undefined" || !chrome.tabs) return;

@@ -86,6 +86,7 @@ export function AnnualHeatmap({ sessions, liveElapsed = 0 }: AnnualHeatmapProps)
                   width={CELL}
                   height={CELL}
                   rx={2}
+                  tabIndex={0}
                   fill={heatColor(day.intensity)}
                   data-tip={label}
                 />

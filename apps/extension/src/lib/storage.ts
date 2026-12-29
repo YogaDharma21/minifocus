@@ -60,7 +60,65 @@ export function normalizeSite(raw: string): string {
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .replace(/^www\./, "")
+    .split(/[?#]/)[0]
     .replace(/\/+$/, "");
+}
+
+export function getSafeHttpUrl(raw: string): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function isUrlBlocked(targetUrl: string, blockedSites: string[]): boolean {
+  if (!targetUrl || !Array.isArray(blockedSites) || blockedSites.length === 0) {
+    return false;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(targetUrl);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return false;
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  const pathname = parsed.pathname.toLowerCase();
+
+  return blockedSites.some((site) => {
+    if (typeof site !== "string") return false;
+    const cleanRule = normalizeSite(site);
+    if (!cleanRule) return false;
+
+    const slashIndex = cleanRule.indexOf("/");
+    const cleanHost = slashIndex === -1 ? cleanRule : cleanRule.slice(0, slashIndex);
+    if (!cleanHost) return false;
+
+    const hostMatches = hostname === cleanHost || hostname.endsWith("." + cleanHost);
+    if (!hostMatches) return false;
+
+    if (slashIndex === -1) {
+      return true;
+    }
+
+    const cleanPath = cleanRule.slice(slashIndex).replace(/\/+$/, "");
+    if (!cleanPath) {
+      return true;
+    }
+
+    return pathname === cleanPath || pathname.startsWith(cleanPath + "/");
+  });
 }
 
 export function getWeeklyMinutesFromSessions(
@@ -285,7 +343,8 @@ export function migrateState(rawInput: unknown): AppStateData {
 
   const tasks = sanitizeTasks(raw.tasks);
   const selectedTaskId =
-    typeof raw.selectedTaskId === "string" && tasks.some((t) => t.id === raw.selectedTaskId)
+    typeof raw.selectedTaskId === "string" &&
+    tasks.some((t) => t.id === raw.selectedTaskId && !t.completed)
       ? raw.selectedTaskId
       : null;
   const sessions = sanitizeSessions(raw.sessions);
@@ -448,6 +507,7 @@ export async function exportFullBackup(): Promise<string> {
       enabled: current.shield.enabled,
       blockedSites: current.shield.blockedSites,
     },
+    sessions: current.sessions,
     todayMinutes: getTodayMinutesFromSessions(current.sessions),
     streakDays: calculateStreaksFromSessions(current.sessions).current,
   };

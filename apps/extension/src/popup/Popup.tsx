@@ -285,27 +285,54 @@ export function Popup() {
       chrome.runtime.sendMessage({ target: "background", action: "RESTORE_BLOCKED_TABS" }).catch(() => {});
     }
 
-    const duration = Math.max(1, getEffectiveTimeLeft(state));
-    const newSession: Session = {
-      id: createId(),
-      date: new Date().toISOString(),
-      duration,
-      mode: "FLOW",
-      taskId: attachedTask?.id,
-      taskName: attachedTask?.text,
-    };
+    const duration = getEffectiveTimeLeft(state);
+    const nextSessions: Session[] =
+      duration > 0
+        ? [
+            {
+              id: createId(),
+              date: new Date().toISOString(),
+              duration,
+              mode: "FLOW",
+              taskId: attachedTask?.id,
+              taskName: attachedTask?.text,
+            },
+            ...state.sessions,
+          ]
+        : state.sessions;
 
-    const nextSessions = [newSession, ...state.sessions];
-    const breakSec = Math.max(1, getBreakDuration(duration, state.timerSettings.breakRatio));
-    const autoStartBreak = state.timerSettings.autoStartBreak;
+    const breakSec = getBreakDuration(duration, state.timerSettings.breakRatio);
     const streaks = calculateStreaksFromSessions(nextSessions);
 
+    if (breakSec > 0) {
+      const autoStartBreak = state.timerSettings.autoStartBreak;
+      updateState({
+        isActive: autoStartBreak,
+        timerState: "BREAK",
+        timeLeft: breakSec,
+        timerAnchorTimestamp: null,
+        targetEndTime: autoStartBreak ? Date.now() + breakSec * 1000 : null,
+        sessions: nextSessions,
+        stats: {
+          todayMinutes: getTodayMinutesFromSessions(nextSessions),
+          weeklyMinutes: getWeeklyMinutesFromSessions(nextSessions),
+          streakDays: streaks.current,
+          longestStreak: streaks.best,
+        },
+      });
+
+      const label = breakSec >= 60 ? `Break ${Math.round(breakSec / 60)}m` : `Break ${breakSec}s`;
+      showToast(label);
+      announce(`${label}.`);
+      return;
+    }
+
     updateState({
-      isActive: autoStartBreak,
-      timerState: "BREAK",
-      timeLeft: breakSec,
+      isActive: false,
+      timerState: "FLOW",
+      timeLeft: 0,
       timerAnchorTimestamp: null,
-      targetEndTime: autoStartBreak ? Date.now() + breakSec * 1000 : null,
+      targetEndTime: null,
       sessions: nextSessions,
       stats: {
         todayMinutes: getTodayMinutesFromSessions(nextSessions),
@@ -314,10 +341,10 @@ export function Popup() {
         longestStreak: streaks.best,
       },
     });
-
-    const label = breakSec >= 60 ? `Break ${Math.round(breakSec / 60)}m` : `Break ${breakSec}s`;
-    showToast(label);
-    announce(`${label}.`);
+    if (duration > 0) {
+      showToast("Session saved");
+      announce("Session saved.");
+    }
   };
 
   const handleAddTask = (ev: React.FormEvent) => {
@@ -334,9 +361,13 @@ export function Popup() {
   };
 
   const handleToggleTask = (id: string) => {
+    let clearSelected = false;
     const nextTasks = state.tasks.map((task) => {
       if (task.id !== id) return task;
       const completed = !task.completed;
+      if (completed && state.selectedTaskId === id) {
+        clearSelected = true;
+      }
       return {
         id: task.id,
         text: task.text,
@@ -344,7 +375,10 @@ export function Popup() {
         ...(completed ? { completedAt: new Date().toISOString() } : {}),
       };
     });
-    updateState({ tasks: nextTasks });
+    updateState({
+      tasks: nextTasks,
+      selectedTaskId: clearSelected ? null : state.selectedTaskId,
+    });
   };
 
   const handleDeleteTask = (id: string) => {
@@ -354,8 +388,9 @@ export function Popup() {
     });
   };
 
-  const handleFocusTask = (id: string) => {
-    updateState({ selectedTaskId: id });
+  const handleFocusTask = (task: TaskItem) => {
+    if (task.completed) return;
+    updateState({ selectedTaskId: task.id });
     switchTab("focus");
   };
 
@@ -412,6 +447,7 @@ export function Popup() {
         type="button"
         className={`check-btn${task.completed ? " is-done" : ""}`}
         aria-label={`Toggle ${task.text}`}
+        aria-pressed={task.completed}
         onClick={() => handleToggleTask(task.id)}
       >
         <span className="check-box">{task.completed ? <CheckIcon size={11} /> : null}</span>
@@ -419,7 +455,7 @@ export function Popup() {
       <button
         type="button"
         className={`task-title-btn truncate${task.completed ? " is-done" : ""}`}
-        onClick={() => handleFocusTask(task.id)}
+        onClick={() => handleFocusTask(task)}
       >
         {task.text}
       </button>
@@ -515,6 +551,7 @@ export function Popup() {
                 type="button"
                 className={`text-link${attachedTask ? "" : " is-subtle"}`}
                 aria-expanded={taskMenuOpen}
+                aria-haspopup="listbox"
                 onClick={() => setTaskMenuOpen((open) => !open)}
               >
                 <span className="truncate" style={{ maxWidth: 260 }}>
@@ -525,6 +562,8 @@ export function Popup() {
                 <div className="overlay popover-menu" role="listbox" aria-label="Attach task">
                   <button
                     type="button"
+                    role="option"
+                    aria-selected={!state.selectedTaskId}
                     className={`menu-item${!state.selectedTaskId ? " is-active" : ""}`}
                     onClick={() => {
                       updateState({ selectedTaskId: null });
@@ -537,6 +576,8 @@ export function Popup() {
                     <button
                       key={task.id}
                       type="button"
+                      role="option"
+                      aria-selected={task.id === state.selectedTaskId}
                       className={`menu-item${task.id === state.selectedTaskId ? " is-active" : ""}`}
                       onClick={() => {
                         updateState({ selectedTaskId: task.id });
@@ -597,6 +638,7 @@ export function Popup() {
                 <button
                   type="button"
                   className="text-link is-subtle"
+                  aria-expanded={showCompleted}
                   onClick={() => setShowCompleted((show) => !show)}
                 >
                   {showCompleted ? "Hide completed" : "Show completed"}
@@ -674,7 +716,9 @@ export function Popup() {
                 <div className="stat-label">Today</div>
               </div>
               <div>
-                <div className="stat-num">{state.stats.streakDays} days</div>
+                <div className="stat-num">
+                  {state.stats.streakDays} {state.stats.streakDays === 1 ? "day" : "days"}
+                </div>
                 <div className="stat-label">Streak</div>
               </div>
             </div>
