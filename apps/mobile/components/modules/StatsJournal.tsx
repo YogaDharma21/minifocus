@@ -86,12 +86,13 @@ export function StatsJournal() {
   const { sessions, timerState, timeLeft } = useAppStore();
   const [selectedTip, setSelectedTip] = useState<string | null>(null);
   const liveElapsed = timerState === 'FLOW' ? timeLeft : 0;
+  const liveElapsedMinutes = Math.floor(liveElapsed / 60);
 
   const stats = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const todayKey = toLocalKey(today);
-    const dailyMinutes = computeDailyMinutes(sessions, liveElapsed, today);
+    const dailyMinutes = computeDailyMinutes(sessions, liveElapsedMinutes * 60, today);
 
     const minutesToday = Math.round(dailyMinutes.get(todayKey) ?? 0);
     const streakDays = computeCurrentStreak(dailyMinutes, today);
@@ -123,7 +124,7 @@ export function StatsJournal() {
     }
 
     return { minutesToday, streakDays, trendDays, heatmapCells };
-  }, [sessions, liveElapsed]);
+  }, [sessions, liveElapsedMinutes]);
 
   const maxMinutes = Math.max(60, ...stats.trendDays.map((item) => item.min));
   const chartW = 350;
