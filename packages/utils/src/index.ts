@@ -8,8 +8,5 @@ export function cn(...inputs: ClassValue[]): string {
 }
 
 export * from "./heatmap";
-export * from "./audio";
 export * from "./break-ratio";
-export * from "./soundscape";
-export * from "./velocity";
 export * from "./data-hub";
