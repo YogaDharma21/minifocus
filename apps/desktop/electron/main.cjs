@@ -422,6 +422,26 @@ function isShieldKeyCoolingDown(key) {
     return false;
 }
 
+function sanitizeBlockedApps(entries) {
+    if (!Array.isArray(entries)) return [];
+    const clean = [];
+    for (const entry of entries) {
+        if (typeof entry !== "string") continue;
+        const trimmed = entry.trim();
+        if (
+            !trimmed ||
+            trimmed.length > 128 ||
+            trimmed.startsWith("-") ||
+            /[/\\]/.test(trimmed) ||
+            /[\x00-\x1f\x7f]/.test(trimmed)
+        ) {
+            continue;
+        }
+        clean.push(trimmed);
+    }
+    return clean;
+}
+
 function updateShieldState(payload) {
     if (!payload || typeof payload !== "object") return;
     if (payload.shield && typeof payload.shield === "object") {
@@ -429,7 +449,7 @@ function updateShieldState(payload) {
         shieldConfig = {
             enabled: !!s.enabled,
             blockedSites: Array.isArray(s.blockedSites) ? s.blockedSites : [],
-            blockedApps: Array.isArray(s.blockedApps) ? s.blockedApps : [],
+            blockedApps: sanitizeBlockedApps(s.blockedApps),
         };
     }
     if (payload.session && typeof payload.session === "object") {
@@ -816,7 +836,7 @@ async function terminateBlockedProcess(imageName) {
         if (process.platform === "win32") {
             await execFileAsync("taskkill", ["/F", "/IM", base]);
         } else {
-            await execFileAsync("pkill", ["-x", base.replace(/\.exe$/, "")]);
+            await execFileAsync("pkill", ["-x", "--", base.replace(/\.exe$/, "")]);
         }
         return { success: true };
     } catch (err) {

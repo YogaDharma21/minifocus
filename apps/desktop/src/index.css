@@ -828,6 +828,11 @@
 }
 
 @media (max-width: 640px) {
+  .desktop-header {
+    height: auto;
+    min-height: 44px;
+  }
+
   .col-520,
   .col-600 {
     padding: 28px 18px 56px;
