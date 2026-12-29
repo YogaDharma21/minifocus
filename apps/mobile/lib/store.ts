@@ -123,6 +123,54 @@ function sanitizeShield(raw: unknown): ShieldConfig {
   };
 }
 
+function sanitizePersistedState(persisted: unknown) {
+  const record =
+    persisted && typeof persisted === 'object'
+      ? (persisted as Record<string, unknown>)
+      : {};
+
+  const tasks = sanitizeTasks(record.tasks);
+  const rawSelected = typeof record.selectedTaskId === 'string' ? record.selectedTaskId : null;
+  const selectedTaskId = rawSelected && tasks.some((t) => t.id === rawSelected && !t.completed)
+    ? rawSelected
+    : null;
+
+  const view = record.currentView;
+  const currentView: ViewType =
+    view === 'FOCUS' ||
+    view === 'TASKS' ||
+    view === 'JOURNAL' ||
+    view === 'SHIELD' ||
+    view === 'SETTINGS'
+      ? view
+      : 'FOCUS';
+
+  const timerState: 'FLOW' | 'BREAK' = record.timerState === 'BREAK' ? 'BREAK' : 'FLOW';
+  const timeLeft = typeof record.timeLeft === 'number' && Number.isFinite(record.timeLeft)
+    ? Math.max(0, record.timeLeft)
+    : 0;
+
+  // Legacy audio, theme, subtask, priority, urlBlocking, allowedSites, and distractions keys are dropped here.
+  return {
+    currentView,
+    timerMode: 'STOPWATCH' as const,
+    timerState,
+    timeLeft,
+    isActive: Boolean(record.isActive),
+    sessionStartTime:
+      typeof record.sessionStartTime === 'string' ? record.sessionStartTime : null,
+    breakRatio: isValidBreakRatio(record.breakRatio) ? record.breakRatio : '1/5',
+    autoStartBreak:
+      typeof record.autoStartBreak === 'boolean' ? record.autoStartBreak : true,
+    autoStartFlow:
+      typeof record.autoStartFlow === 'boolean' ? record.autoStartFlow : false,
+    tasks,
+    selectedTaskId,
+    sessions: sanitizeSessions(record.sessions),
+    shield: sanitizeShield(record.shield),
+  };
+}
+
 interface AppState {
   currentView: ViewType;
   setView: (view: ViewType) => void;
@@ -354,53 +402,11 @@ export const useAppStore = create<AppState>()(
         sessions: state.sessions,
         shield: state.shield,
       }),
-      migrate: (persisted: unknown) => {
-        const record =
-          persisted && typeof persisted === 'object'
-            ? (persisted as Record<string, unknown>)
-            : {};
-
-        const tasks = sanitizeTasks(record.tasks);
-        const rawSelected = typeof record.selectedTaskId === 'string' ? record.selectedTaskId : null;
-        const selectedTaskId = rawSelected && tasks.some((t) => t.id === rawSelected && !t.completed)
-          ? rawSelected
-          : null;
-
-        const view = record.currentView;
-        const currentView: ViewType =
-          view === 'FOCUS' ||
-          view === 'TASKS' ||
-          view === 'JOURNAL' ||
-          view === 'SHIELD' ||
-          view === 'SETTINGS'
-            ? view
-            : 'FOCUS';
-
-        const timerState = record.timerState === 'BREAK' ? 'BREAK' : 'FLOW';
-        const timeLeft = typeof record.timeLeft === 'number' && Number.isFinite(record.timeLeft)
-          ? Math.max(0, record.timeLeft)
-          : 0;
-
-        // Legacy audio, theme, subtask, priority, urlBlocking, allowedSites, and distractions keys are dropped here.
-        return {
-          currentView,
-          timerMode: 'STOPWATCH',
-          timerState,
-          timeLeft,
-          isActive: Boolean(record.isActive),
-          sessionStartTime:
-            typeof record.sessionStartTime === 'string' ? record.sessionStartTime : null,
-          breakRatio: isValidBreakRatio(record.breakRatio) ? record.breakRatio : '1/5',
-          autoStartBreak:
-            typeof record.autoStartBreak === 'boolean' ? record.autoStartBreak : true,
-          autoStartFlow:
-            typeof record.autoStartFlow === 'boolean' ? record.autoStartFlow : false,
-          tasks,
-          selectedTaskId,
-          sessions: sanitizeSessions(record.sessions),
-          shield: sanitizeShield(record.shield),
-        } as unknown as AppState;
-      },
+      migrate: (persisted: unknown) => sanitizePersistedState(persisted) as unknown as AppState,
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        ...sanitizePersistedState(persistedState),
+      }),
     },
   ),
 );

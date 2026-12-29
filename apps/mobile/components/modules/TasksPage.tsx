@@ -38,6 +38,7 @@ export function TasksPage() {
   };
 
   const handleFocusTask = (task: TaskItem) => {
+    if (task.completed) return;
     setSelectedTaskId(task.id);
     setView('FOCUS');
     router.navigate('/(tabs)');
@@ -54,6 +55,7 @@ export function TasksPage() {
           onPress={() => toggleTask(task.id)}
           accessibilityRole="button"
           accessibilityLabel={`Toggle ${task.text}`}
+          accessibilityState={{ checked: task.completed }}
           style={styles.checkBtn}
         >
           <View
@@ -145,6 +147,7 @@ export function TasksPage() {
             accessibilityLabel={
               showCompleted ? 'Hide completed' : 'Show completed'
             }
+            accessibilityState={{ expanded: showCompleted }}
             style={styles.completedToggle}
           >
             <Text style={styles.completedToggleText}>

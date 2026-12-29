@@ -64,14 +64,7 @@ function ZenBottomTabBar({ state, navigation }: BottomTabBarProps) {
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
-  const {
-    isActive,
-    setTimeLeft,
-    setIsActive,
-    setTimerState,
-    timerState,
-    autoStartFlow,
-  } = useAppStore();
+  const isActive = useAppStore((state) => state.isActive);
 
   React.useEffect(() => {
     if (!isActive) return;
@@ -82,26 +75,30 @@ export default function TabLayout() {
       const now = Date.now();
       const delta = Math.max(1, Math.round((now - lastTick) / 1000));
       lastTick = now;
-      setTimeLeft((prev) => {
-        if (timerState === 'BREAK') {
-          const next = prev - delta;
-          if (next <= 0) {
-            setTimerState('FLOW');
-            if (!autoStartFlow) {
-              setIsActive(false);
-            }
-            return 0;
+
+      const state = useAppStore.getState();
+      if (!state.isActive) return;
+
+      if (state.timerState === 'BREAK') {
+        const next = state.timeLeft - delta;
+        if (next <= 0) {
+          state.setTimeLeft(0);
+          state.setTimerState('FLOW');
+          if (!state.autoStartFlow) {
+            state.setIsActive(false);
           }
-          return next;
+          return;
         }
-        return prev + delta;
-      });
+        state.setTimeLeft(next);
+        return;
+      }
+      state.setTimeLeft(state.timeLeft + delta);
     }, 1000);
 
     return () => {
       clearInterval(interval);
     };
-  }, [isActive, setTimeLeft, timerState, setTimerState, setIsActive, autoStartFlow]);
+  }, [isActive]);
 
   React.useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {

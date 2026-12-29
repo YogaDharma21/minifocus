@@ -31,7 +31,11 @@ function heatColor(minutes: number): string {
   return Palette.heatPeak;
 }
 
-function computeDailyMinutes(sessions: Session[]): Map<string, number> {
+function computeDailyMinutes(
+  sessions: Session[],
+  liveElapsedSeconds = 0,
+  anchorDate: Date = new Date(),
+): Map<string, number> {
   const totals = new Map<string, number>();
   for (const session of sessions) {
     if (!session || !session.date || !Number.isFinite(session.duration)) continue;
@@ -39,6 +43,10 @@ function computeDailyMinutes(sessions: Session[]): Map<string, number> {
     if (Number.isNaN(parsed.getTime())) continue;
     const key = toLocalKey(parsed);
     totals.set(key, (totals.get(key) ?? 0) + session.duration / 60);
+  }
+  if (liveElapsedSeconds > 0) {
+    const todayKey = toLocalKey(anchorDate);
+    totals.set(todayKey, (totals.get(todayKey) ?? 0) + liveElapsedSeconds / 60);
   }
   return totals;
 }
@@ -75,14 +83,15 @@ function computeCurrentStreak(dailyMinutes: Map<string, number>, now: Date): num
 }
 
 export function StatsJournal() {
-  const { sessions } = useAppStore();
+  const { sessions, timerState, timeLeft } = useAppStore();
   const [selectedTip, setSelectedTip] = useState<string | null>(null);
+  const liveElapsed = timerState === 'FLOW' ? timeLeft : 0;
 
   const stats = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const todayKey = toLocalKey(today);
-    const dailyMinutes = computeDailyMinutes(sessions);
+    const dailyMinutes = computeDailyMinutes(sessions, liveElapsed, today);
 
     const minutesToday = Math.round(dailyMinutes.get(todayKey) ?? 0);
     const streakDays = computeCurrentStreak(dailyMinutes, today);
@@ -114,7 +123,7 @@ export function StatsJournal() {
     }
 
     return { minutesToday, streakDays, trendDays, heatmapCells };
-  }, [sessions]);
+  }, [sessions, liveElapsed]);
 
   const maxMinutes = Math.max(60, ...stats.trendDays.map((item) => item.min));
   const chartW = 350;
@@ -142,7 +151,9 @@ export function StatsJournal() {
           <Text style={styles.statLabel}>Today</Text>
         </View>
         <View>
-          <Text style={styles.statNum}>{stats.streakDays} days</Text>
+          <Text style={styles.statNum}>
+            {stats.streakDays} {stats.streakDays === 1 ? 'day' : 'days'}
+          </Text>
           <Text style={styles.statLabel}>Streak</Text>
         </View>
       </View>
