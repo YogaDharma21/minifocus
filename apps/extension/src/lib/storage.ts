@@ -55,13 +55,21 @@ export const DEFAULT_STATE: AppStateData = {
 };
 
 export function normalizeSite(raw: string): string {
-  return raw
+  const cleaned = raw
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .replace(/^www\./, "")
     .split(/[?#]/)[0]
     .replace(/\/+$/, "");
+  if (!cleaned) return "";
+  const slashIndex = cleaned.indexOf("/");
+  if (slashIndex === -1) {
+    return cleaned.replace(/:\d*$/, "");
+  }
+  const host = cleaned.slice(0, slashIndex).replace(/:\d*$/, "");
+  const path = cleaned.slice(slashIndex);
+  return host ? `${host}${path}` : "";
 }
 
 export function getSafeHttpUrl(raw: string): string | null {

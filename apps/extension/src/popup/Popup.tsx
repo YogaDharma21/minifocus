@@ -162,16 +162,21 @@ export function Popup() {
     };
 
     const onHide = () => setTooltip(null);
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setTooltip(null);
+    };
 
     document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("pointerleave", onHide);
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", onHide);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerleave", onHide);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onHide);
+      document.removeEventListener("keydown", onKeyDown);
     };
   }, []);
 
@@ -724,7 +729,11 @@ export function Popup() {
             </div>
             <div className="stats-block">{renderTrendStrip()}</div>
             <div className="stats-block">
-              <AnnualHeatmap sessions={state.sessions} liveElapsed={liveFlowElapsed} />
+              <AnnualHeatmap
+                sessions={state.sessions}
+                liveElapsed={liveFlowElapsed}
+                onHideTip={() => setTooltip(null)}
+              />
             </div>
           </section>
         )}

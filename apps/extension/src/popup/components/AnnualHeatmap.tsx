@@ -5,6 +5,7 @@ import type { Session } from "../../types";
 interface AnnualHeatmapProps {
   sessions?: Session[];
   liveElapsed?: number;
+  onHideTip?: () => void;
 }
 
 const CELL = 8;
@@ -27,7 +28,7 @@ function heatColor(intensity: 0 | 1 | 2 | 3 | 4): string {
   return "#1d1d28";
 }
 
-export function AnnualHeatmap({ sessions, liveElapsed = 0 }: AnnualHeatmapProps) {
+export function AnnualHeatmap({ sessions, liveElapsed = 0, onHideTip }: AnnualHeatmapProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
 
   const dailyMinutes = useMemo(() => {
@@ -66,7 +67,7 @@ export function AnnualHeatmap({ sessions, liveElapsed = 0 }: AnnualHeatmapProps)
           width={width}
           height={height}
           style={{ display: "block", maxWidth: "none", height: "auto" }}
-          role="img"
+          role="group"
           aria-label="Focus heatmap"
         >
           {grid.weeks.map((week) =>
@@ -87,8 +88,12 @@ export function AnnualHeatmap({ sessions, liveElapsed = 0 }: AnnualHeatmapProps)
                   height={CELL}
                   rx={2}
                   tabIndex={0}
+                  aria-label={label}
                   fill={heatColor(day.intensity)}
                   data-tip={label}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") onHideTip?.();
+                  }}
                 />
               );
             })
