@@ -1,41 +1,27 @@
 export interface ShieldConfig {
   enabled: boolean;
   blockedSites: string[];
-  allowedSites: string[];
   blockedApps: string[];
-  /** Enforce blocked sites inside browsers via the accessibility service (Android dev build). */
-  urlBlocking: boolean;
-  strictMode?: boolean;
 }
 
 export const DEFAULT_BLOCKED_SITES: string[] = [
-  'facebook.com',
-  'twitter.com',
-  'x.com',
   'instagram.com',
   'reddit.com',
-  'tiktok.com',
-  'youtube.com',
 ];
 
 export const DEFAULT_BLOCKED_APPS: string[] = [
-  'com.facebook.katana',
-  'com.instagram.android',
-  'com.twitter.android',
-  'com.reddit.frontpage',
   'com.zhiliaoapp.musically',
   'com.google.android.youtube',
-  'com.discord',
 ];
 
 export const DEFAULT_SHIELD_CONFIG: ShieldConfig = {
   enabled: true,
   blockedSites: DEFAULT_BLOCKED_SITES,
-  allowedSites: [],
   blockedApps: DEFAULT_BLOCKED_APPS,
-  urlBlocking: false,
-  strictMode: true,
 };
+
+const PACKAGE_PREFIX_PATTERN =
+  /^(com|org|net|io|app|tv|me|de|fr|jp|uk|ru|br|id|in|co|ai|dev|xyz|gg|gov|edu)\.[a-z0-9_]+(\.[a-z0-9_]+)*$/i;
 
 /** Strip scheme, www prefix, path, and port from a user-entered domain. */
 export function normalizeSite(input: string): string {
@@ -48,13 +34,28 @@ export function normalizeSite(input: string): string {
     .trim();
 }
 
-/**
- * Normalize a user-entered app entry for mobile.
- * Accepts Android package names (com.example.app) or plain names.
- * Unlike desktop, no `.exe` suffix is added.
- */
+/** Normalize an Android package name or plain app token for mobile. */
 export function normalizeAppName(input: string): string {
   return input.trim().toLowerCase();
+}
+
+/** Classify unified shield input as either an app rule or a site rule. */
+export function classifyShieldRule(input: string): { kind: 'site' | 'app'; value: string } | null {
+  const raw = input.trim().toLowerCase();
+  if (!raw) return null;
+
+  if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('www.') || raw.includes('/')) {
+    const site = normalizeSite(raw);
+    return site ? { kind: 'site', value: site } : null;
+  }
+
+  if (PACKAGE_PREFIX_PATTERN.test(raw) || !raw.includes('.')) {
+    const app = normalizeAppName(raw);
+    return app ? { kind: 'app', value: app } : null;
+  }
+
+  const site = normalizeSite(raw);
+  return site ? { kind: 'site', value: site } : null;
 }
 
 function extractHostname(target: string): string {
@@ -78,15 +79,7 @@ function matchesSiteList(target: string, hostname: string, list: string[]): bool
   });
 }
 
-/**
- * Mirror of extension/desktop `isUrlBlocked`: allowedSites always win over
- * blockedSites, and internal pages are never blocked.
- */
-export function isSiteBlocked(
-  targetUrl: string,
-  blockedSites: string[],
-  allowedSites: string[] = [],
-): boolean {
+export function isSiteBlocked(targetUrl: string, blockedSites: string[]): boolean {
   if (!targetUrl) return false;
   const lower = targetUrl.toLowerCase();
   if (
@@ -101,11 +94,10 @@ export function isSiteBlocked(
     return false;
   }
   const hostname = extractHostname(targetUrl);
-  if (matchesSiteList(targetUrl, hostname, allowedSites)) return false;
   return matchesSiteList(targetUrl, hostname, blockedSites);
 }
 
-/** Shield only enforces while a Flow session is actively running. */
+/** Shield enforces only while a Flow session is actively running. */
 export function isBlockingRequired(
   shieldEnabled: boolean,
   isActive: boolean,

@@ -1,22 +1,26 @@
 ## Core Directives
 
-- **Entry Point:** On every prompt, always call skill `command-center` first to inspect state and advance the lifecycle.
-- **Strict Linear Lifecycle with User Gates (No Skipping, No Chaining):**
-  - Features: `scout` (grill user, wait for reply) -> `spec` (confirm spec, wait for approval) -> `slice` (confirm task DAG, wait for approval) -> `build` -> `review` -> `launch`.
-  - Fixes: `debug` -> `build` -> `review` -> `launch`.
-  - Planning stages (`scout`, `spec`, `slice`) must end turn and wait for user confirmation. Never chain planning into `build` in the same turn.
-  - Never open PRs without `launch` (which generates PR descriptions via `pr-body`).
-- **Primary Thread is Orchestrator Only:** Never execute builds, tests, file edits, or deep searches directly in the primary thread. Always delegate implementation to child sessions via `subagent`.
-- **Communication Style:** Minimal, direct, telegraphic. Zero emojis. Zero em dashes (`—`) or en dashes (`–`).
-- Always use user git and GitHub account.
+- **Style:** Always apply `humanize` across every reply, subagent output, commit, PR, and deliverable such as Word, PDF, Notion, and UI copy: minimal words, zero fluff, zero emojis, zero em/en dashes, zero prose parentheses.
+- **Visuals:** Include a useful HTML visual via the active host renderer when supported. Never draw ASCII art; use a compact Markdown table or short Mermaid only in text-only hosts.
+- **Subagent-First Thread Hygiene:** Delegate exploration, mapping, planning, debugging, UI audits, building, live QA, reviewing, and PR publishing to child subagents. Keep the main thread quiet with questions, HTML visuals, 1-3 line milestones, and final links.
+- **Host-Native Tools:** Use the active host's native tools for questions, exploration, subagents, HTML rendering, browser preview, and PR operations rather than hardcoded harness names.
+- **Source Preservation:** Preserve existing source files, templates, styles, schemas, and project instructions. Make surgical edits only; never rewrite structure, restyle themes, or delete content unless asked, and pause once before destructive or broad edits.
+- **Git, Safety & UI:** One semantic kebab-case branch per task: `feat/*`, `fix/*`, `chore/*`, `refactor/*`, `test/*`, `docs/*`, never `t3/*` or the default branch. Use the user git/GitHub account, atomic commits, and a 5-10 min hang guard killing only specific hung PIDs. Follow `DESIGN.md` for greenfield or restyle UI work while preserving existing app tokens.
 
-## Rules
+## Task Routing
 
-### 1. Git & Branches
-- Work on semantic kebab-case branches (`feat/*`, `fix/*`, `chore/*`, `refactor/*`, `docs/*`, `test/*`).
-- Never prefix with `t3/*` or random tool prefixes. Never work on default branches.
-- No destructive git commands (`git reset --hard`, force-push, branch deletion).
-- Make atomic commits per slice with concise messages.
+- **Front Door:** Route every messy, informal, multi-step, or ambiguous prompt through `orchestrate` first without manual skill names. Auto-run clear, non-destructive asks; pause once before ambiguity, structural rewrites, visual restyles, or destructive edits.
+- **Domains:** General non-code work skips git branches, builds, tests, and PRs. Code repo work delegates to `code` and `design` as needed. Office document work delegates to `office`.
 
-### 2. UI & Design
-- Adhere strictly to `DESIGN.md` for UI and styling decisions.
+## Available Skills
+
+Read the skill's `SKILL.md` when triggered:
+
+| Skill | When to use |
+| --- | --- |
+| `orchestrate` | Front-door router for informal, multi-step, or ambiguous asks across every domain |
+| `humanize` | Every reply, deliverable, commit, PR note, and subagent prompt |
+| `code` | Quick Flow, DAG slice build, 2-stage review, PR launch, root-cause debug, live QA, and HTML repo or PR maps |
+| `design` | UI design, audits, polish, and throwaway HTML prototypes anchored to `DESIGN.md` or app tokens |
+| `office` | Create, inspect, and edit `.docx`, `.xlsx`, `.pptx`, `.pdf`, Notion pages, reports, and slides |
+| `setup` | Bootstrap or sync `AGENTS.md` or `CLAUDE.md` and optional `DESIGN.md`, then verify drift |

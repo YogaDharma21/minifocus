@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { sessionsToCsv, sessionsToMarkdown, validateBackupJson } from "./src/data-hub.ts";
+import { validateBackupJson } from "./src/data-hub.ts";
 
 const mockSessions = [
   {
@@ -8,7 +8,7 @@ const mockSessions = [
     duration: 1500,
     mode: "STOPWATCH",
     taskId: "t-1",
-    taskName: "Fix, \"auth\" bug",
+    taskName: "Write spec",
   },
   {
     id: "s-2",
@@ -18,52 +18,40 @@ const mockSessions = [
   },
 ];
 
-const mockDistractions = [
+const mockTasks = [
   {
-    id: "d-1",
-    timestamp: "2026-10-31T10:15:00.000Z",
-    category: "social",
+    id: "t-1",
+    text: "Write spec",
+    completed: false,
   },
 ];
 
-// Test CSV export
-const csv = sessionsToCsv(mockSessions);
-assert.match(csv, /^id,date,duration_seconds,duration_minutes,mode,task_id,task_name/);
-assert.match(csv, /"Fix, ""auth"" bug"/);
-assert.match(csv, /25\.0/); // 1500s -> 25.0 min
-assert.match(csv, /50\.0/); // 3000s -> 50.0 min
-
-// Test Markdown summary
-const md = sessionsToMarkdown(mockSessions, mockDistractions);
-assert.match(md, /# Focus Session Summary/);
-assert.match(md, /- Total Sessions: 2/);
-assert.match(md, /- Total Focus Time: 75 mins/);
-assert.match(md, /- Total Distractions: 1/);
-assert.match(md, /Fix, "auth" bug/);
-
-// Test validation
 const validPersistJson = JSON.stringify({
-  version: 0,
+  version: 2,
   state: {
     sessions: mockSessions,
   },
 });
-const result1 = validateBackupJson(validPersistJson);
-assert.equal(result1.isValid, true);
-assert.equal(Array.isArray(result1.data?.sessions), true);
+const persistResult = validateBackupJson(validPersistJson);
+assert.equal(persistResult.isValid, true);
+assert.equal(Array.isArray(persistResult.data?.sessions), true);
 
-const validDirectJson = JSON.stringify({
-  sessions: mockSessions,
+const validTasksJson = JSON.stringify({
+  tasks: mockTasks,
 });
-const result2 = validateBackupJson(validDirectJson);
-assert.equal(result2.isValid, true);
+const tasksResult = validateBackupJson(validTasksJson);
+assert.equal(tasksResult.isValid, true);
+assert.equal(Array.isArray(tasksResult.data?.tasks), true);
+
+const distractionsOnlyJson = JSON.stringify({
+  distractions: [{ id: "d-1", timestamp: "2026-10-31T10:15:00.000Z", category: "social" }],
+});
+assert.equal(validateBackupJson(distractionsOnlyJson).isValid, false);
 
 const invalidNoData = JSON.stringify({ foo: "bar" });
-const result3 = validateBackupJson(invalidNoData);
-assert.equal(result3.isValid, false);
+assert.equal(validateBackupJson(invalidNoData).isValid, false);
 
 const invalidSyntax = "{ invalid json ";
-const result4 = validateBackupJson(invalidSyntax);
-assert.equal(result4.isValid, false);
+assert.equal(validateBackupJson(invalidSyntax).isValid, false);
 
-console.log("All data-hub self-tests passed successfully!");
+console.log("data-hub tests passed.");

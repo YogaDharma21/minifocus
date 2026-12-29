@@ -1,156 +1,105 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '@/context/ThemeContext';
+import { ZenSwitch } from '@/components/ui/ZenSwitch';
+import { Palette, Radius, sansFontFamily } from '@/constants/theme';
 import {
-  openAccessibilitySettings,
   openBatteryOptimizationSettings,
   openOverlaySettings,
   openUsageAccessSettings,
   type NativeShieldStatus,
 } from '@/lib/shieldService';
-import { Shield, ShieldCheck, ChevronRight } from 'lucide-react-native';
 
-interface GateRow {
+interface PermissionRow {
   key: string;
-  title: string;
-  subtitle: string;
+  label: string;
   granted: boolean;
-  onGrant: () => Promise<void>;
+  onPress: () => Promise<void>;
 }
 
 export function PermissionGate({
   status,
-  urlBlocking,
   onRefresh,
   onContinue,
-  onSkipUrlBlocking,
 }: {
   status: NativeShieldStatus;
-  urlBlocking: boolean;
   onRefresh: () => void;
   onContinue: () => void;
-  onSkipUrlBlocking: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
 
-  const rows: GateRow[] = [
+  const rows: PermissionRow[] = [
     {
       key: 'usage',
-      title: 'Usage access',
-      subtitle: 'Detect which app is open during Flow',
+      label: 'Usage access',
       granted: status.hasUsageAccess,
-      onGrant: openUsageAccessSettings,
+      onPress: openUsageAccessSettings,
     },
     {
       key: 'overlay',
-      title: 'Display over other apps',
-      subtitle: 'Show the blocking screen',
+      label: 'Display over apps',
       granted: status.canDrawOverlays,
-      onGrant: openOverlaySettings,
+      onPress: openOverlaySettings,
     },
     {
       key: 'battery',
-      title: 'Ignore battery limits',
-      subtitle: 'Keep the watcher alive in background',
+      label: 'Battery unrestricted',
       granted: status.ignoringBatteryOptimizations,
-      onGrant: openBatteryOptimizationSettings,
+      onPress: openBatteryOptimizationSettings,
     },
   ];
-  if (urlBlocking) {
-    rows.push({
-      key: 'accessibility',
-      title: 'Accessibility access',
-      subtitle: 'Catch blocked sites in browser address bars',
-      granted: status.accessibilityEnabled,
-      onGrant: openAccessibilitySettings,
-    });
-  }
 
-  const doneCount = rows.filter((r) => r.granted).length;
-  const complete = doneCount === rows.length;
-  const onlyAccessibilityMissing =
-    urlBlocking && !status.accessibilityEnabled && doneCount === rows.length - 1;
+  const complete = rows.every((row) => row.granted);
 
   return (
     <ScrollView
       contentContainerStyle={[
         styles.container,
         {
-          backgroundColor: colors.background,
-          paddingTop: Math.max(insets.top, 16) + 24,
-          paddingBottom: Math.max(insets.bottom, 16) + 24,
+          paddingTop: Math.max(insets.top, 16) + 20,
+          paddingBottom: Math.max(insets.bottom, 16) + 12,
         },
       ]}
+      showsVerticalScrollIndicator={false}
     >
-      <View style={styles.header}>
-        <Shield size={32} color={colors.text} />
-        <Text style={[styles.title, { color: colors.text }]}>Before you focus</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>
-          {complete
-            ? 'All set. Shield is ready to enforce.'
-            : `Grant ${rows.length - doneCount} more permission${rows.length - doneCount === 1 ? '' : 's'} to enter.`}
-        </Text>
-      </View>
-
-      <View style={styles.list}>
-        {rows.map((row) => (
-          <View
-            key={row.key}
-            style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
-          >
-            <View
-              style={[
-                styles.dot,
-                { backgroundColor: row.granted ? colors.emerald : colors.mutedText },
-              ]}
-            />
-            <View style={styles.rowText}>
-              <Text style={[styles.rowTitle, { color: colors.text }]}>{row.title}</Text>
-              <Text style={[styles.rowSubtitle, { color: colors.mutedText }]}>{row.subtitle}</Text>
-            </View>
-            {row.granted ? (
-              <ShieldCheck size={20} color={colors.emerald} />
-            ) : (
-              <TouchableOpacity
-                style={[styles.grantBtn, { backgroundColor: colors.primary }]}
-                onPress={() => void row.onGrant().finally(onRefresh)}
-                activeOpacity={0.8}
+      <View>
+        <Text style={styles.title}>Permissions</Text>
+        <View>
+          {rows.map((row, index) => {
+            const isLast = index === rows.length - 1;
+            return (
+              <View
+                key={row.key}
+                style={[styles.row, isLast ? styles.lastRow : undefined]}
               >
-                <Text style={[styles.grantBtnText, { color: colors.primaryText }]}>Grant</Text>
-                <ChevronRight size={14} color={colors.primaryText} />
-              </TouchableOpacity>
-            )}
-          </View>
-        ))}
+                <Text style={styles.rowLabel}>{row.label}</Text>
+                <ZenSwitch
+                  value={row.granted}
+                  accessibilityLabel={row.label}
+                  onPress={() => {
+                    void row.onPress().finally(onRefresh);
+                  }}
+                />
+              </View>
+            );
+          })}
+        </View>
       </View>
 
-      <TouchableOpacity
-        style={[
-          styles.continueBtn,
-          { backgroundColor: colors.primary, opacity: complete ? 1 : 0.4 },
-        ]}
-        onPress={onContinue}
+      <Pressable
+        onPress={complete ? onContinue : undefined}
         disabled={!complete}
-        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel="Continue"
+        accessibilityState={{ disabled: !complete }}
+        style={({ pressed }) => [
+          styles.continueBtn,
+          !complete ? styles.continueDisabled : undefined,
+          pressed && complete ? styles.continuePressed : undefined,
+        ]}
       >
-        <Text style={[styles.continueText, { color: colors.primaryText }]}>Continue to MiniFocus</Text>
-      </TouchableOpacity>
-
-      {onlyAccessibilityMissing ? (
-        <TouchableOpacity onPress={onSkipUrlBlocking} activeOpacity={0.7} style={styles.skipRow}>
-          <Text style={[styles.skipText, { color: colors.mutedText }]}>
-            Continue without website blocking
-          </Text>
-        </TouchableOpacity>
-      ) : null}
-
-      <Text style={[styles.hint, { color: colors.mutedText }]}>
-        If a system toggle is greyed out (Restricted setting), open App info for MiniFocus, allow
-        restricted settings from the menu, then come back. On Xiaomi/MIUI also enable Autostart
-        for MiniFocus.
-      </Text>
+        <Text style={styles.continueText}>Continue</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -158,85 +107,56 @@ export function PermissionGate({
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
+    justifyContent: 'space-between',
+    backgroundColor: Palette.background,
     paddingHorizontal: 20,
   },
-  header: {
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 24,
-  },
   title: {
-    fontSize: 26,
-    fontWeight: '800',
-    marginTop: 8,
-  },
-  subtitle: {
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  list: {
-    gap: 10,
-    marginBottom: 20,
+    fontFamily: sansFontFamily,
+    fontSize: 20,
+    fontWeight: '500',
+    letterSpacing: -0.4,
+    color: Palette.text,
+    marginBottom: 28,
   },
   row: {
+    minHeight: 60,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
+    justifyContent: 'space-between',
+    gap: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.borderSubtle,
   },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  lastRow: {
+    borderBottomWidth: 0,
   },
-  rowText: {
+  rowLabel: {
+    fontFamily: sansFontFamily,
+    fontSize: 14,
+    color: Palette.text,
     flex: 1,
   },
-  rowTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  rowSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  grantBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-  grantBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
   continueBtn: {
-    paddingVertical: 15,
-    borderRadius: 12,
+    width: '100%',
+    minHeight: 44,
+    borderRadius: Radius.control,
+    backgroundColor: Palette.pigment,
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  continueDisabled: {
+    opacity: 0.42,
+  },
+  continuePressed: {
+    transform: [{ scale: 0.98 }],
   },
   continueText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  skipRow: {
-    alignItems: 'center',
-    marginTop: 14,
-  },
-  skipText: {
+    fontFamily: sansFontFamily,
     fontSize: 13,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
-  },
-  hint: {
-    fontSize: 11,
-    lineHeight: 17,
-    textAlign: 'center',
-    marginTop: 20,
+    fontWeight: '500',
+    color: Palette.pigmentFg,
   },
 });

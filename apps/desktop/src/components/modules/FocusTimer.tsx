@@ -1,331 +1,233 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { playCompletionSound } from '../../lib/sound';
-import {
-  Play, Pause, RotateCcw, AlertTriangle, Focus, CheckCircle2,
-  Clock, Coffee, Target, X, PictureInPicture2
-} from 'lucide-react';
-import { useDesktopStore } from '../../lib/store';
-import { electron } from '../../lib/electron';
-import { cn, getBreakDuration } from '../../lib/utils';
-import { TaskSelectPopover } from '@minifocus/ui';
+import React, { useEffect, useRef, useState } from "react";
+import { getBreakDuration } from "@minifocus/utils";
+import { useDesktopStore } from "../../lib/store";
+import { electron } from "../../lib/electron";
+import { formatClock } from "../../lib/stats";
 
-function formatBreakDuration(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  if (mins > 0 && secs > 0) {
-    return `${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'}`;
-  }
-  if (mins > 0) {
-    return `${mins} minute${mins === 1 ? '' : 's'}`;
-  }
-  return `${secs} second${secs === 1 ? '' : 's'}`;
+interface FocusTimerProps {
+  onToast?: (message: string) => void;
 }
 
-const DISTRACTION_OPTIONS = ["Phone", "Social Media", "Bathroom", "Meeting", "Other"];
+export const FocusTimer: React.FC<FocusTimerProps> = ({ onToast }) => {
+  const timeLeft = useDesktopStore((state) => state.timeLeft);
+  const flowTimeElapsed = useDesktopStore((state) => state.flowTimeElapsed);
+  const timerState = useDesktopStore((state) => state.timerState);
+  const isActive = useDesktopStore((state) => state.isActive);
+  const autoStartBreak = useDesktopStore((state) => state.autoStartBreak);
+  const autoStartFlow = useDesktopStore((state) => state.autoStartFlow);
+  const breakRatio = useDesktopStore((state) => state.breakRatio);
+  const tasks = useDesktopStore((state) => state.tasks);
+  const selectedTaskId = useDesktopStore((state) => state.selectedTaskId);
+  const setSelectedTaskId = useDesktopStore((state) => state.setSelectedTaskId);
+  const setIsActive = useDesktopStore((state) => state.setIsActive);
+  const addSession = useDesktopStore((state) => state.addSession);
+  const setMiniMode = useDesktopStore((state) => state.setMiniMode);
 
-export const FocusTimer: React.FC = () => {
-  const {
-    timeLeft,
-    setTimeLeft,
-    setTimerState,
-    flowTimeElapsed,
-    setFlowTimeElapsed,
-    timerState,
-    isActive,
-    setIsActive,
-    addSession,
-    addDistraction,
-    soundEffectEnabled,
-    setDeepFocusMode,
-    setMiniMode,
-    autoStartBreak,
-    autoStartFlow,
-    breakRatio,
-    tasks,
-    selectedTaskId,
-    setSelectedTaskId,
-  } = useDesktopStore();
-
-  const [showDistractionMenu, setShowDistractionMenu] = useState(false);
-  const liveRegionRef = useRef<HTMLDivElement | null>(null);
-  const prevTimerStateRef = useRef(timerState);
-  const prevIsActiveRef = useRef(isActive);
-  const isInitialMountRef = useRef(true);
-  const isResetRef = useRef(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const liveRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (isInitialMountRef.current) {
-      isInitialMountRef.current = false;
-      prevTimerStateRef.current = timerState;
-      prevIsActiveRef.current = isActive;
-      return;
-    }
-
-    if (isResetRef.current) {
-      isResetRef.current = false;
-      prevTimerStateRef.current = timerState;
-      prevIsActiveRef.current = isActive;
-      return;
-    }
-
-    const prevTimerState = prevTimerStateRef.current;
-    const prevIsActive = prevIsActiveRef.current;
-    let message = '';
-
-    if (prevTimerState === 'FLOW' && timerState === 'BREAK') {
-      const timeStr = formatBreakDuration(timeLeft);
-      message = `Break started, ${timeStr} remaining.`;
-    } else if (prevTimerState === 'BREAK' && timerState === 'FLOW') {
-      message = isActive ? 'Break finished. Flow session started.' : 'Break finished.';
-    } else if (prevIsActive !== isActive) {
-      if (isActive) {
-        message = timerState === 'BREAK' ? 'Break resumed.' : (flowTimeElapsed > 0 ? 'Flow session resumed.' : 'Flow session started.');
-      } else if (flowTimeElapsed > 0 || timerState === 'BREAK') {
-        message = 'Timer paused.';
+    if (!menuOpen) return;
+    const onPointerDown = (ev: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(ev.target as Node)) {
+        setMenuOpen(false);
       }
-    }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
 
-    if (message && liveRegionRef.current) {
-      liveRegionRef.current.textContent = message;
-    }
-
-    prevTimerStateRef.current = timerState;
-    prevIsActiveRef.current = isActive;
-  }, [timerState, isActive, timeLeft, flowTimeElapsed]);
-
-  const toggleTimer = () => {
-    const nextActive = !isActive;
-    setIsActive(nextActive);
-    if (nextActive) {
-      setDeepFocusMode(true);
-    }
+  const announce = (msg: string) => {
+    if (liveRef.current) liveRef.current.textContent = msg;
   };
 
-  const handleCompleteSession = () => {
-    setIsActive(false);
-    playCompletionSound();
+  const openTasks = tasks.filter((t) => !t.completed);
+  const attachedTask = openTasks.find((t) => t.id === selectedTaskId) ?? null;
+  const activeSeconds = timerState === "BREAK" ? timeLeft : flowTimeElapsed;
+  const hasElapsed = isActive || flowTimeElapsed > 0 || timerState === "BREAK";
 
+  const handleToggle = () => {
+    const next = !isActive;
+    setIsActive(next);
+    announce(next ? (timerState === "BREAK" ? "Break running" : "Flow running") : "Timer paused");
+  };
+
+  const handleReset = () => {
+    useDesktopStore.setState({
+      isActive: false,
+      timerState: "FLOW",
+      flowTimeElapsed: 0,
+      timeLeft: 0,
+      timerAnchorTimestamp: null,
+      targetEndTime: null,
+      sessionStartTime: null,
+    });
+    announce("Timer reset");
+  };
+
+  const handleDone = () => {
+    const now = Date.now();
     if (timerState === "BREAK") {
-      setFlowTimeElapsed(0);
-      setTimeLeft(0);
-      setTimerState("FLOW");
-      setIsActive(autoStartFlow ?? true);
-      setDeepFocusMode(autoStartFlow ?? true);
+      useDesktopStore.setState({
+        timerState: "FLOW",
+        timeLeft: 0,
+        flowTimeElapsed: 0,
+        isActive: autoStartFlow,
+        timerAnchorTimestamp: autoStartFlow ? now : null,
+        targetEndTime: null,
+        sessionStartTime: autoStartFlow ? new Date(now).toISOString() : null,
+      });
+      announce("Ready for flow");
+      onToast?.("Ready for flow");
       return;
     }
 
-    const durationWorked = Math.max(1, flowTimeElapsed);
-    const calculatedBreakSeconds = Math.max(1, getBreakDuration(durationWorked, breakRatio));
+    if (flowTimeElapsed <= 0) {
+      useDesktopStore.setState({
+        timerState: "FLOW",
+        flowTimeElapsed: 0,
+        timeLeft: 0,
+        isActive: false,
+        timerAnchorTimestamp: null,
+        targetEndTime: null,
+        sessionStartTime: null,
+      });
+      return;
+    }
 
-    const focusedTask = tasks.find((t) => t.id === selectedTaskId);
+    const durationWorked = flowTimeElapsed;
+    const breakSeconds = getBreakDuration(durationWorked, breakRatio);
+    const focused = tasks.find((t) => t.id === selectedTaskId);
+
     addSession({
       id: crypto.randomUUID(),
-      date: new Date().toISOString(),
+      date: new Date(now).toISOString(),
       duration: durationWorked,
-      mode: 'STOPWATCH',
-      taskId: focusedTask?.id,
-      taskName: focusedTask?.text,
+      mode: "STOPWATCH",
+      taskId: focused?.id,
+      taskName: focused?.text,
     });
 
-    const breakMins = Math.floor(calculatedBreakSeconds / 60);
-    const breakSecs = calculatedBreakSeconds % 60;
-    const breakStr = breakMins > 0
-      ? `${breakMins}m${breakSecs > 0 ? ` ${breakSecs}s` : ''}`
-      : `${breakSecs}s`;
+    if (breakSeconds > 0) {
+      const breakMinutes = Math.round(breakSeconds / 60);
+      const toastText = breakMinutes >= 1 ? `Break ${breakMinutes}m` : `Break ${breakSeconds}s`;
 
-    electron.showNotification(
-      "Flow Session Complete!",
-      `Focused for ${Math.floor(durationWorked / 60)}m. Earned ${breakStr} break!`
-    );
+      electron.showNotification("Flow session complete", `${toastText} earned.`);
 
-    setFlowTimeElapsed(0);
-    setTimeLeft(calculatedBreakSeconds);
-    setTimerState("BREAK");
-    setIsActive(autoStartBreak ?? true);
-    setDeepFocusMode(false);
-  };
-
-  const resetTimer = () => {
-    isResetRef.current = true;
-    setIsActive(false);
-    setFlowTimeElapsed(0);
-    setTimeLeft(0);
-    setTimerState("FLOW");
-    if (liveRegionRef.current) {
-      liveRegionRef.current.textContent = "Timer reset.";
+      useDesktopStore.setState({
+        timerState: "BREAK",
+        flowTimeElapsed: 0,
+        timeLeft: breakSeconds,
+        isActive: autoStartBreak,
+        timerAnchorTimestamp: null,
+        targetEndTime: autoStartBreak ? now + breakSeconds * 1000 : null,
+        sessionStartTime: autoStartBreak ? new Date(now).toISOString() : null,
+      });
+      announce(toastText);
+      onToast?.(toastText);
+      return;
     }
-  };
 
-  const formatDisplayTime = (totalSeconds: number) => {
-    const m = Math.floor(totalSeconds / 60);
-    const s = totalSeconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    useDesktopStore.setState({
+      timerState: "FLOW",
+      flowTimeElapsed: 0,
+      timeLeft: 0,
+      isActive: false,
+      timerAnchorTimestamp: null,
+      targetEndTime: null,
+      sessionStartTime: null,
+    });
+    announce("Session saved");
+    onToast?.("Session saved");
   };
-
-  const activeSeconds = timerState === "BREAK" ? timeLeft : flowTimeElapsed;
-  const progressPercent = Math.min(100, (flowTimeElapsed / 3600) * 100);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-full max-w-2xl mx-auto w-full select-none space-y-6">
-      <div
-        ref={liveRegionRef}
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      />
+    <section className="zen-focus" aria-label="Focus timer">
+      <div ref={liveRef} role="status" aria-live="polite" aria-atomic="true" className="sr-only" />
 
-      {/* Giant Digital Clock Display */}
-      <div className="my-2 flex flex-col items-center gap-2">
-        <div className="flex items-center justify-center gap-1.5 mt-1 mb-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-          {timerState === "BREAK" ? (
-            <>
-              <Coffee className="w-3.5 h-3.5" />
-              <span>Break</span>
-            </>
-          ) : (
-            <>
-              <Clock className="w-3.5 h-3.5" />
-              <span>Flow</span>
-            </>
-          )}
-        </div>
-        <h1
-          role="timer"
-          aria-label={`${timerState === "BREAK" ? "Break time remaining" : "Flow time elapsed"}: ${formatDisplayTime(activeSeconds)}`}
-          className="text-[100px] md:text-[120px] font-extrabold tracking-tighter text-foreground leading-none font-sans select-none"
+      <div className="zen-state">{timerState === "BREAK" ? "Break" : "Flow"}</div>
+      <div className="zen-clock">{formatClock(activeSeconds)}</div>
+
+      <div className="popover-anchor" ref={popoverRef}>
+        <button
+          type="button"
+          className={`text-link ${attachedTask ? "" : "is-subtle"}`}
+          aria-expanded={menuOpen}
+          aria-haspopup="listbox"
+          onClick={() => setMenuOpen((open) => !open)}
         >
-          {formatDisplayTime(activeSeconds)}
-        </h1>
+          <span className="truncate" style={{ maxWidth: 260 }}>
+            {attachedTask ? attachedTask.text : "Attach task"}
+          </span>
+        </button>
 
-        {/* Focused Task Pill / Selector */}
-        {(() => {
-          const focused = tasks.find((t) => t.id === selectedTaskId);
-          if (focused) {
-            return (
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-card border border-border text-xs text-foreground shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)] max-w-xs truncate animate-in fade-in duration-300">
-                <Target className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate">{focused.text}</span>
-                <button
-                  onClick={() => setSelectedTaskId(null)}
-                  className="text-muted-foreground hover:text-foreground ml-1 p-0.5 rounded cursor-pointer transition-colors"
-                  title="Clear focused task"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            );
-          }
-          const activeTasks = tasks.filter((t) => !t.completed);
-          if (activeTasks.length > 0) {
-            return (
-              <div className="flex items-center gap-1.5">
-                <TaskSelectPopover
-                  tasks={activeTasks}
-                  selectedTaskId={selectedTaskId}
-                  onSelectTask={(id) => setSelectedTaskId(id)}
-                  placeholder="Link a task to focus..."
-                />
-              </div>
-            );
-          }
-          return null;
-        })()}
+        {menuOpen && (
+          <div className="overlay popover-menu" role="listbox" aria-label="Attach task">
+            <button
+              type="button"
+              role="option"
+              aria-selected={!selectedTaskId}
+              className={`menu-item ${!selectedTaskId ? "is-active" : ""}`}
+              onClick={() => {
+                setSelectedTaskId(null);
+                setMenuOpen(false);
+              }}
+            >
+              <span>No task</span>
+            </button>
+            {openTasks.map((task) => (
+              <button
+                key={task.id}
+                type="button"
+                role="option"
+                aria-selected={task.id === selectedTaskId}
+                className={`menu-item ${task.id === selectedTaskId ? "is-active" : ""}`}
+                onClick={() => {
+                  setSelectedTaskId(task.id);
+                  setMenuOpen(false);
+                }}
+              >
+                <span className="truncate">{task.text}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="w-full max-w-sm h-1.5 bg-muted/80 rounded-full overflow-hidden my-2">
-        <div 
-          className="bg-primary h-full rounded-full transition-all duration-300"
-          style={{ width: `${progressPercent}%` }}
-        />
+      <div className="zen-actions">
+        <button type="button" className="btn-primary" onClick={handleToggle}>
+          {isActive ? "Pause" : "Start"}
+        </button>
+        {hasElapsed && (
+          <>
+            <button type="button" className="text-link" onClick={handleReset}>
+              Reset
+            </button>
+            <button type="button" className="text-link" onClick={handleDone}>
+              Done
+            </button>
+          </>
+        )}
       </div>
 
-      <div className="flex items-center justify-center gap-3 pt-2 relative">
-        <button
-          onClick={resetTimer}
-          className="w-12 h-12 rounded-2xl bg-card border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-all flex items-center justify-center shadow-md active:scale-95"
-          title="Reset Timer"
-          aria-label="Reset timer"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
-
-        <div className="relative">
-          <button
-            onClick={() => setShowDistractionMenu(!showDistractionMenu)}
-            disabled={!isActive}
-            className={cn(
-              "w-12 h-12 rounded-2xl bg-card border border-border hover:bg-secondary text-muted-foreground hover:text-crimson transition-all flex items-center justify-center shadow-md active:scale-95 relative",
-              !isActive && "opacity-40 cursor-not-allowed pointer-events-none"
-            )}
-            title={isActive ? "Log Distraction" : "Start timer to log distraction"}
-            aria-label={isActive ? "Log distraction" : "Start timer to log distraction"}
-          >
-            <AlertTriangle className="w-4 h-4" />
-          </button>
-
-          {isActive && showDistractionMenu && (
-            <div className="absolute bottom-16 left-1/2 -translate-x-1/2 w-48 bg-card border border-border rounded-2xl shadow-2xl z-50 p-2 space-y-1 animate-in zoom-in-95 duration-150">
-              {DISTRACTION_OPTIONS.map((opt) => (
-                <button
-                  key={opt}
-                  onClick={() => {
-                    addDistraction(opt);
-                    setShowDistractionMenu(false);
-                  }}
-                  className="w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold text-foreground hover:bg-secondary transition-colors"
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <button
-          onClick={toggleTimer}
-          className="w-16 h-16 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-xl transition-all active:scale-95 flex items-center justify-center"
-          title={isActive ? "Pause" : "Start"}
-          aria-label={isActive ? "Pause timer" : "Start timer"}
-        >
-          {isActive ? (
-            <Pause className="w-6 h-6 fill-primary-foreground text-primary-foreground" />
-          ) : (
-            <Play className="w-6 h-6 fill-primary-foreground text-primary-foreground ml-0.5" />
-          )}
-        </button>
-
-        <button
-          onClick={handleCompleteSession}
-          disabled={!isActive}
-          className={cn(
-            "w-12 h-12 rounded-2xl bg-card border border-border hover:bg-secondary text-muted-foreground hover:text-emerald transition-all flex items-center justify-center shadow-md active:scale-95",
-            !isActive && "opacity-40 cursor-not-allowed pointer-events-none"
-          )}
-          title={isActive ? "Finish / Complete Session" : "Start timer to complete session"}
-          aria-label={isActive ? "Complete session" : "Start timer to complete session"}
-        >
-          <CheckCircle2 className="w-4 h-4" />
-        </button>
-
-        <button
-          onClick={() => setDeepFocusMode(true)}
-          className="w-12 h-12 rounded-2xl bg-card border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-all flex items-center justify-center shadow-md active:scale-95"
-          title="Deep Focus Mode"
-          aria-label="Deep focus mode"
-        >
-          <Focus className="w-4 h-4" />
-        </button>
-
-        <button
-          onClick={() => setMiniMode(true)}
-          className="w-12 h-12 rounded-2xl bg-card border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-all flex items-center justify-center shadow-md active:scale-95"
-          title="Floating Mini Timer (Ctrl+Alt+M)"
-        >
-          <PictureInPicture2 className="w-4 h-4" />
-        </button>
-
-      </div>
-    </div>
+      <button
+        type="button"
+        className="text-link is-subtle"
+        style={{ marginTop: 10 }}
+        onClick={() => setMiniMode(true)}
+      >
+        Mini
+      </button>
+    </section>
   );
 };

@@ -1,92 +1,104 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { View, StyleSheet, AppState } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { useTheme } from '@/context/ThemeContext';
-import { Header } from '@/components/Header';
-import { FloatingTabBar, FLOATING_TAB_BAR_HEIGHT, FLOATING_TAB_BAR_BOTTOM_GAP } from '@/components/FloatingTabBar';
-import { MediaPlayer } from '@/components/modules/MediaPlayer';
-import { DeepFocusOverlay } from '@/components/modules/DeepFocusOverlay';
-import { DynamicIslandTimer } from '@/components/modules/DynamicIslandTimer';
-import { ActiveSessionCard } from '@/components/modules/ActiveSessionCard';
-import { LayoutGrid, Calendar, Shield, SlidersHorizontal, CheckSquare } from 'lucide-react-native';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
+import { Palette, sansFontFamily } from '@/constants/theme';
 import { useAppStore } from '@/lib/store';
 import { drainShieldViolations, syncShieldService } from '@/lib/shieldService';
-import { playCompletionSound } from '@/lib/sound';
+
+const TAB_LABELS: Record<string, string> = {
+  index: 'Focus',
+  tasks: 'Tasks',
+  journal: 'Stats',
+  shield: 'Shield',
+  settings: 'Settings',
+};
+
+function ZenBottomTabBar({ state, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 2);
+
+  return (
+    <View style={[styles.tabBar, { paddingBottom: bottomPad }]}>
+      {state.routes.map((route, index) => {
+        const focused = state.index === index;
+        const label = TAB_LABELS[route.name] ?? route.name;
+
+        const onPress = () => {
+          const event = navigation.emit({
+            type: 'tabPress',
+            target: route.key,
+            canPreventDefault: true,
+          });
+          if (!focused && !event.defaultPrevented) {
+            navigation.navigate(route.name);
+          }
+        };
+
+        return (
+          <Pressable
+            key={route.key}
+            onPress={onPress}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: focused }}
+            style={styles.tabBtn}
+          >
+            <Text
+              style={[
+                styles.tabLabel,
+                { color: focused ? Palette.text : Palette.subtleText },
+              ]}
+              numberOfLines={1}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function TabLayout() {
-  const { colors, themeMode } = useTheme();
   const insets = useSafeAreaInsets();
-
-  const {
-    isActive,
-    setTimeLeft,
-    setIsActive,
-    setTimerState,
-    timerState,
-    deepFocusMode,
-    setDeepFocusMode,
-    addSession,
-    setIsMusicPlaying,
-    soundEnabled,
-    musicEnabled,
-    autoStartFlow,
-  } = useAppStore();
-
-  const prevActiveRef = React.useRef(isActive);
+  const isActive = useAppStore((state) => state.isActive);
 
   React.useEffect(() => {
-    if (isActive && !prevActiveRef.current && !deepFocusMode) {
-      setDeepFocusMode(true);
-    }
-    prevActiveRef.current = isActive;
-  }, [isActive, deepFocusMode, setDeepFocusMode]);
+    if (!isActive) return;
 
-  React.useEffect(() => {
-    if (isActive && timerState === 'FLOW') {
-      setIsMusicPlaying(soundEnabled && musicEnabled);
-    } else {
-      setIsMusicPlaying(false);
-    }
-  }, [isActive, timerState, musicEnabled, setIsMusicPlaying, soundEnabled]);
+    // Wall-clock delta catches up elapsed time after the app returns from background.
+    let lastTick = Date.now();
+    const interval = setInterval(() => {
+      const now = Date.now();
+      const delta = Math.max(1, Math.round((now - lastTick) / 1000));
+      lastTick = now;
 
-  React.useEffect(() => {
-    let interval: any = null;
+      const state = useAppStore.getState();
+      if (!state.isActive) return;
 
-    if (isActive) {
-      // Wall-clock delta so backgrounded time is caught up on return instead of frozen.
-      let lastTick = Date.now();
-      interval = setInterval(() => {
-        const now = Date.now();
-        const delta = Math.max(1, Math.round((now - lastTick) / 1000));
-        lastTick = now;
-        setTimeLeft((prev) => {
-          if (timerState === 'BREAK') {
-            const next = prev - delta;
-            if (next <= 0) {
-              void playCompletionSound();
-              setTimerState('FLOW');
-              if (autoStartFlow ?? true) {
-                setDeepFocusMode(true);
-              } else {
-                setIsActive(false);
-              }
-              return 0;
-            }
-            return next;
+      if (state.timerState === 'BREAK') {
+        const next = state.timeLeft - delta;
+        if (next <= 0) {
+          state.setTimeLeft(0);
+          state.setTimerState('FLOW');
+          if (!state.autoStartFlow) {
+            state.setIsActive(false);
           }
-          return prev + delta;
-        });
-      }, 1000);
-    }
+          return;
+        }
+        state.setTimeLeft(next);
+        return;
+      }
+      state.setTimeLeft(state.timeLeft + delta);
+    }, 1000);
 
     return () => {
-      if (interval) clearInterval(interval);
+      clearInterval(interval);
     };
-  }, [isActive, setTimeLeft, timerState, setTimerState, setIsActive, setDeepFocusMode, autoStartFlow]);
+  }, [isActive]);
 
   React.useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
@@ -111,74 +123,24 @@ export default function TabLayout() {
     });
   }, []);
 
-  const floatingBottomPadding = Math.max(insets.bottom, 6) + FLOATING_TAB_BAR_HEIGHT + FLOATING_TAB_BAR_BOTTOM_GAP + 6;
-
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
-      <Header />
-      <DynamicIslandTimer />
-
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <StatusBar style="light" />
       <View style={styles.content}>
         <Tabs
-          tabBar={(props: BottomTabBarProps) => <FloatingTabBar {...props} />}
+          tabBar={(props) => <ZenBottomTabBar {...props} />}
           screenOptions={{
             headerShown: false,
-            sceneStyle: { backgroundColor: 'transparent' },
+            sceneStyle: { backgroundColor: Palette.background },
           }}
         >
-          <Tabs.Screen
-            name="index"
-            options={{
-              title: 'Focus',
-              tabBarIcon: ({ color }) => <LayoutGrid size={22} color={color} />,
-            }}
-          />
-          <Tabs.Screen
-            name="tasks"
-            options={{
-              title: 'Tasks',
-              tabBarIcon: ({ color }) => <CheckSquare size={22} color={color} />,
-            }}
-          />
-          <Tabs.Screen
-            name="journal"
-            options={{
-              title: 'Stats',
-              tabBarIcon: ({ color }) => <Calendar size={22} color={color} />,
-            }}
-          />
-          <Tabs.Screen
-            name="shield"
-            options={{
-              title: 'Shield',
-              tabBarIcon: ({ color }) => <Shield size={22} color={color} />,
-            }}
-          />
-          <Tabs.Screen
-            name="settings"
-            options={{
-              title: 'Settings',
-              tabBarIcon: ({ color }) => <SlidersHorizontal size={22} color={color} />,
-            }}
-          />
+          <Tabs.Screen name="index" options={{ title: 'Focus' }} />
+          <Tabs.Screen name="tasks" options={{ title: 'Tasks' }} />
+          <Tabs.Screen name="journal" options={{ title: 'Stats' }} />
+          <Tabs.Screen name="shield" options={{ title: 'Shield' }} />
+          <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
         </Tabs>
-
-        {/* Floating Active In-Progress Session Card (matching Image 2) */}
-        {isActive && !deepFocusMode && (
-          <View
-            style={[
-              styles.floatingActiveCardWrapper,
-              { bottom: floatingBottomPadding },
-            ]}
-          >
-            <ActiveSessionCard />
-          </View>
-        )}
       </View>
-
-      <MediaPlayer />
-      <DeepFocusOverlay />
     </View>
   );
 }
@@ -186,14 +148,30 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: Palette.background,
   },
   content: {
     flex: 1,
+    backgroundColor: Palette.background,
   },
-  floatingActiveCardWrapper: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    zIndex: 90,
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: Palette.background,
+    borderTopWidth: 1,
+    borderTopColor: Palette.borderHairline,
+    paddingTop: 2,
+    paddingHorizontal: 4,
+    minHeight: 48,
+  },
+  tabBtn: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabLabel: {
+    fontFamily: sansFontFamily,
+    fontSize: 11,
+    fontWeight: '400',
   },
 });

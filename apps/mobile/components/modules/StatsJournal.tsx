@@ -1,339 +1,258 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Platform, TouchableOpacity } from 'react-native';
-import { useAppStore, Session } from '@/lib/store';
-import { useTheme } from '@/context/ThemeContext';
-import { Fonts } from '@/constants/theme';
-import { ActivityDotGrid } from '@/components/ui/ActivityDotGrid';
-import { CircularProgress } from '@/components/ui/CircularProgress';
-import {
-  Clock,
-  Flame,
-  Activity,
-  TrendingUp,
-  SlidersHorizontal,
-  BarChart2,
-} from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
+import { Palette, monoFontFamily, sansFontFamily } from '@/constants/theme';
+import { useAppStore, type Session } from '@/lib/store';
 
-const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const HEATMAP_WEEKS = 13;
+const HEATMAP_DAYS = HEATMAP_WEEKS * 7;
+
+function toLocalKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatDuration(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem === 0 ? `${h}h` : `${h}h ${rem}m`;
+}
+
+function heatColor(minutes: number): string {
+  if (minutes <= 0) return Palette.heatEmpty;
+  if (minutes < 60) return Palette.heatLow;
+  if (minutes < 120) return Palette.heatMed;
+  if (minutes < 180) return Palette.heatHigh;
+  return Palette.heatPeak;
+}
+
+function computeDailyMinutes(
+  sessions: Session[],
+  liveElapsedSeconds = 0,
+  anchorDate: Date = new Date(),
+): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const session of sessions) {
+    if (!session || !session.date || !Number.isFinite(session.duration)) continue;
+    const parsed = new Date(session.date);
+    if (Number.isNaN(parsed.getTime())) continue;
+    const key = toLocalKey(parsed);
+    totals.set(key, (totals.get(key) ?? 0) + session.duration / 60);
+  }
+  if (liveElapsedSeconds > 0) {
+    const todayKey = toLocalKey(anchorDate);
+    totals.set(todayKey, (totals.get(todayKey) ?? 0) + liveElapsedSeconds / 60);
+  }
+  return totals;
+}
+
+function computeCurrentStreak(dailyMinutes: Map<string, number>, now: Date): number {
+  const activeDates = Array.from(dailyMinutes.entries())
+    .filter(([, mins]) => mins > 0)
+    .map(([key]) => key)
+    .sort();
+
+  if (activeDates.length === 0) return 0;
+
+  const todayKey = toLocalKey(now);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yesterdayKey = toLocalKey(yesterday);
+  const last = activeDates[activeDates.length - 1];
+
+  if (last !== todayKey && last !== yesterdayKey) return 0;
+
+  let streak = 1;
+  for (let i = activeDates.length - 1; i > 0; i -= 1) {
+    const [cy, cm, cd] = activeDates[i].split('-').map(Number);
+    const [py, pm, pd] = activeDates[i - 1].split('-').map(Number);
+    const curr = new Date(cy, cm - 1, cd);
+    const prev = new Date(py, pm - 1, pd);
+    const diffDays = Math.round((curr.getTime() - prev.getTime()) / 86400000);
+    if (diffDays === 1) {
+      streak += 1;
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
 
 export function StatsJournal() {
-  const { colors } = useTheme();
-  const { sessions, distractions } = useAppStore();
+  const { sessions, timerState, timeLeft } = useAppStore();
+  const [selectedTip, setSelectedTip] = useState<string | null>(null);
+  const liveElapsed = timerState === 'FLOW' ? timeLeft : 0;
+  const liveElapsedMinutes = Math.floor(liveElapsed / 60);
 
-  const [dayProgressPercent, setDayProgressPercent] = useState(0);
-  const [remainingTimeStr, setRemainingTimeStr] = useState('');
+  const stats = useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayKey = toLocalKey(today);
+    const dailyMinutes = computeDailyMinutes(sessions, liveElapsedMinutes * 60, today);
 
-  useEffect(() => {
-    const updateDayProgress = () => {
-      const now = new Date();
-      const secondsElapsed = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-      const percent = Math.round((secondsElapsed / 86400) * 100);
-      setDayProgressPercent(percent);
+    const minutesToday = Math.round(dailyMinutes.get(todayKey) ?? 0);
+    const streakDays = computeCurrentStreak(dailyMinutes, today);
 
-      const secondsRemaining = 86400 - secondsElapsed;
-      const hours = Math.floor(secondsRemaining / 3600);
-      const mins = Math.floor((secondsRemaining % 3600) / 60);
-      setRemainingTimeStr(`${hours}h ${mins}m remaining`);
-    };
-
-    updateDayProgress();
-    const interval = setInterval(updateDayProgress, 60000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Calculations
-  const now = new Date();
-  const curY = now.getFullYear();
-  const curM = String(now.getMonth() + 1).padStart(2, '0');
-  const curD = String(now.getDate()).padStart(2, '0');
-  const todayLocalStr = `${curY}-${curM}-${curD}`;
-
-  const minutesToday = Math.round(
-    sessions
-      .filter((s) => {
-        if (!s || !s.date) return false;
-        const d = new Date(s.date);
-        return (
-          d.getFullYear() === now.getFullYear() &&
-          d.getMonth() === now.getMonth() &&
-          d.getDate() === now.getDate()
-        );
-      })
-      .reduce((acc, s) => acc + s.duration, 0) / 60
-  );
-
-  // Streak Calculation
-  const calculateStreak = (sessionList: Session[]) => {
-    if (!sessionList || sessionList.length === 0) return { current: 0, best: 0 };
-    const dates = Array.from(
-      new Set(
-        sessionList
-          .filter((s) => s && s.date)
-          .map((s) => {
-            const d = new Date(s.date);
-            const y = d.getFullYear();
-            const m = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            return `${y}-${m}-${day}`;
-          })
-      )
-    ).sort();
-
-    if (dates.length === 0) return { current: 0, best: 0 };
-
-    let best = 1;
-    let tempStreak = 1;
-
-    for (let i = 1; i < dates.length; i++) {
-      const prev = new Date(dates[i - 1]);
-      const curr = new Date(dates[i]);
-      const diffDays = Math.round((curr.getTime() - prev.getTime()) / (1000 * 3600 * 24));
-      if (diffDays === 1) {
-        tempStreak++;
-        if (tempStreak > best) best = tempStreak;
-      } else if (diffDays > 1) {
-        tempStreak = 1;
-      }
+    const trendDays = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+      const key = toLocalKey(date);
+      trendDays.push({
+        key,
+        day: DAY_LABELS[date.getDay()],
+        min: Math.round(dailyMinutes.get(key) ?? 0),
+        isToday: offset === 0,
+      });
     }
 
-    const yDate = new Date(now.getTime() - 86400000);
-    const yy = yDate.getFullYear();
-    const ym = String(yDate.getMonth() + 1).padStart(2, '0');
-    const yday = String(yDate.getDate()).padStart(2, '0');
-    const yesterday = `${yy}-${ym}-${yday}`;
-    const lastDate = dates[dates.length - 1];
-
-    let current = 0;
-    if (lastDate === todayLocalStr || lastDate === yesterday) {
-      current = tempStreak;
+    const heatmapCells = [];
+    for (let i = 0; i < HEATMAP_DAYS; i += 1) {
+      const daysAgo = HEATMAP_DAYS - 1 - i;
+      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo);
+      const key = toLocalKey(date);
+      const min = Math.round(dailyMinutes.get(key) ?? 0);
+      heatmapCells.push({
+        key,
+        daysAgo,
+        min,
+        tip: daysAgo === 0 ? `Today ${formatDuration(min)}` : `${daysAgo}d ago ${formatDuration(min)}`,
+      });
     }
 
-    return { current, best: Math.max(best, current) };
-  };
+    return { minutesToday, streakDays, trendDays, heatmapCells };
+  }, [sessions, liveElapsedMinutes]);
 
-  const streak = calculateStreak(sessions);
-  const totalDistractions = distractions.length;
+  const maxMinutes = Math.max(60, ...stats.trendDays.map((item) => item.min));
+  const chartW = 350;
+  const chartH = 104;
+  const padT = 8;
+  const padB = 24;
+  const plotH = chartH - padT - padB;
+  const slot = chartW / 7;
+  const barW = Math.round(slot * 0.42);
 
-  const distractionCategoryCounts = distractions.reduce((acc: Record<string, number>, d) => {
-    acc[d.category] = (acc[d.category] || 0) + 1;
-    return acc;
-  }, {});
-
-  // Weekly Focus Trend Calculation (Sunday to Saturday)
-  const currentDayIdx = now.getDay();
-  const sunday = new Date(now);
-  sunday.setDate(now.getDate() - currentDayIdx);
-  sunday.setHours(0, 0, 0, 0);
-
-  const saturday = new Date(sunday);
-  saturday.setDate(sunday.getDate() + 6);
-  saturday.setHours(23, 59, 59, 999);
-
-  const weeklyMinutes: Record<string, number> = {
-    Sun: 0,
-    Mon: 0,
-    Tue: 0,
-    Wed: 0,
-    Thu: 0,
-    Fri: 0,
-    Sat: 0,
-  };
-
-  sessions.forEach((s) => {
-    if (!s || !s.date) return;
-    const sessionDate = new Date(s.date);
-    if (sessionDate >= sunday && sessionDate <= saturday) {
-      const dayName = DAYS_OF_WEEK[sessionDate.getDay()];
-      const mins = Math.round(s.duration / 60);
-      weeklyMinutes[dayName] = (weeklyMinutes[dayName] || 0) + mins;
-    }
-  });
-
-  const totalWeeklyMins = Object.values(weeklyMinutes).reduce((a, b) => a + b, 0);
-  const maxWeeklyMins = Math.max(60, ...Object.values(weeklyMinutes));
-
-  const monoFont = Fonts?.mono?.web || Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+  const cell = 10;
+  const gap = 3;
+  const step = cell + gap;
+  const heatW = HEATMAP_WEEKS * step - gap;
+  const heatH = 7 * step - gap;
 
   return (
     <ScrollView
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}
     >
-      {/* ── ROW 1: 2 STAT METRIC CARDS (matching Image 1 row 1) ── */}
-      <View style={styles.row2Cols}>
-        {/* Minutes Today */}
-        <View style={[styles.halfCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.cardTopRow}>
-            <CircularProgress
-              size={48}
-              strokeWidth={3.5}
-              progress={Math.min(minutesToday / 120, 1) || 0.3}
-              label={minutesToday > 0 ? '✓' : '1'}
-              trackColor={colors.border}
-              progressColor={colors.text}
-              textColor={colors.text}
-            />
-            <SlidersHorizontal size={15} color={colors.mutedText} />
-          </View>
-          <View style={styles.cardBottomCol}>
-            <View style={styles.bigStatRow}>
-              <Text style={[styles.bigStatNum, { color: colors.text }]}>
-                {minutesToday}
-              </Text>
-              <Text style={[styles.bigStatUnit, { color: colors.mutedText }]}>
-                min
-              </Text>
-            </View>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Focus today
-            </Text>
-            <Text style={[styles.cardSubtext, { color: colors.mutedText }]}>
-              {sessions.length} sessions logged
-            </Text>
-          </View>
+      <View style={styles.summary}>
+        <View>
+          <Text style={styles.statNum}>{formatDuration(stats.minutesToday)}</Text>
+          <Text style={styles.statLabel}>Today</Text>
         </View>
-
-        {/* Current Streak */}
-        <View style={[styles.halfCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.cardTopRow}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.muted }]}>
-              <Flame size={18} color={colors.text} />
-            </View>
-            <SlidersHorizontal size={15} color={colors.mutedText} />
-          </View>
-          <View style={styles.cardBottomCol}>
-            <View style={styles.bigStatRow}>
-              <Text style={[styles.bigStatNum, { color: colors.text }]}>
-                {streak.current}
-              </Text>
-              <Text style={[styles.bigStatUnit, { color: colors.mutedText }]}>
-                days
-              </Text>
-            </View>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Streak record
-            </Text>
-            <Text style={[styles.cardSubtext, { color: colors.mutedText }]}>
-              Best: {streak.best} days
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* ── ROW 2: FULL WIDTH CARD WITH 3-MONTH HEATMAP & DAY PROGRESS ── */}
-      <View style={[styles.fullCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <ActivityDotGrid sessions={sessions} />
-
-        <View style={[styles.cardDivider, { backgroundColor: colors.border }]} />
-
-        {/* Day progress bottom bar */}
-        <View style={styles.dayProgressRow}>
-          <View style={styles.progressTextRow}>
-            <Text style={[styles.routineTitle, { color: colors.text }]}>
-              Day progress
-            </Text>
-            <Text style={[styles.percentBadge, { color: colors.text }]}>
-              {dayProgressPercent}%
-            </Text>
-          </View>
-          <View style={[styles.progressBarTrack, { backgroundColor: colors.border }]}>
-            <View style={[styles.progressBarFill, { backgroundColor: colors.text, width: `${dayProgressPercent}%` }]} />
-          </View>
-          <Text style={[styles.routineSubtext, { color: colors.mutedText }]}>
-            {remainingTimeStr}
+        <View>
+          <Text style={styles.statNum}>
+            {stats.streakDays} {stats.streakDays === 1 ? 'day' : 'days'}
           </Text>
+          <Text style={styles.statLabel}>Streak</Text>
         </View>
       </View>
 
-      {/* ── ROW 3: WEEKLY FOCUS VOLUME CARD (matching 'Volume lifted 3.200 lbs') ── */}
-      <View style={[styles.fullCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.volumeHeaderRow}>
-          <View>
-            <Text style={[styles.volumeTitle, { color: colors.text }]}>
-              Volume lifted
-            </Text>
-            <Text style={[styles.volumeSubtext, { color: colors.mutedText }]}>
-              Last 7 days · {totalWeeklyMins} mins total
-            </Text>
-          </View>
-          <View style={styles.bigStatRow}>
-            <Text style={[styles.volumeNum, { color: colors.text }]}>
-              {(totalWeeklyMins / 60).toFixed(1)}k
-            </Text>
-            <Text style={[styles.volumeUnit, { color: colors.mutedText }]}>
-              lbs
-            </Text>
-          </View>
-        </View>
-
-        {/* Weekly distribution bars */}
-        <View style={styles.chartContainer}>
-          {DAYS_OF_WEEK.map((day) => {
-            const minsLogged = weeklyMinutes[day] || 0;
-            const barHeight = minsLogged > 0
-              ? Math.min(48, Math.max(14, Math.round((minsLogged / maxWeeklyMins) * 48)))
-              : 5;
+      <View style={styles.block}>
+        <Svg
+          viewBox={`0 0 ${chartW} ${chartH}`}
+          width="100%"
+          height={chartH}
+          accessibilityRole="image"
+          accessibilityLabel="Seven day focus strip"
+        >
+          {stats.trendDays.map((item, index) => {
+            const barH = Math.max(
+              item.min > 0 ? 3 : 2,
+              Math.round((item.min / maxMinutes) * plotH),
+            );
+            const x = Math.round(index * slot + (slot - barW) / 2);
+            const y = padT + plotH - barH;
+            const fill = item.isToday
+              ? Palette.signal
+              : item.min > 0
+                ? Palette.pigment
+                : Palette.active;
 
             return (
-              <View key={day} style={styles.chartColumn}>
-                <Text style={[styles.chartValueText, { color: minsLogged > 0 ? colors.text : colors.mutedText }]}>
-                  {minsLogged > 0 ? `${minsLogged}m` : ''}
-                </Text>
-                <View style={[styles.barWrapper, { backgroundColor: colors.border }]}>
-                  <View
-                    style={[
-                      styles.chartBar,
-                      {
-                        height: barHeight,
-                        backgroundColor: minsLogged > 0 ? colors.text : colors.mutedText,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={[styles.chartDayLabel, { color: colors.mutedText }]}>
-                  {day}
-                </Text>
-              </View>
+              <G
+                key={item.key}
+                onPress={() => setSelectedTip(`${item.day} ${formatDuration(item.min)}`)}
+              >
+                <Rect x={x} y={padT} width={barW} height={plotH} fill="transparent" />
+                <Rect x={x} y={y} width={barW} height={barH} rx={2} fill={fill} />
+                <SvgText
+                  x={Math.round(index * slot + slot / 2)}
+                  y={chartH - 4}
+                  textAnchor="middle"
+                  fill={Palette.subtleText}
+                  fontSize={11}
+                  fontFamily={sansFontFamily}
+                >
+                  {item.day}
+                </SvgText>
+              </G>
             );
           })}
-        </View>
+        </Svg>
       </View>
 
-      {/* ── ROW 4: DISTRACTION ANALYSIS ── */}
-      <View style={[styles.fullCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.distractionHeaderRow}>
-          <Text style={[styles.volumeTitle, { color: colors.text }]}>
-            Distraction analysis
+      <View style={styles.heatmapBlock}>
+        <Svg
+          viewBox={`0 0 ${heatW} ${heatH}`}
+          width="100%"
+          style={{ aspectRatio: heatW / heatH }}
+          accessibilityRole="image"
+          accessibilityLabel="Thirteen week focus heatmap"
+        >
+          {stats.heatmapCells.map((cellData, index) => {
+            const x = Math.floor(index / 7) * step;
+            const y = (index % 7) * step;
+            return (
+              <Rect
+                key={cellData.key}
+                x={x}
+                y={y}
+                width={cell}
+                height={cell}
+                rx={2}
+                fill={heatColor(cellData.min)}
+                onPress={() => setSelectedTip(cellData.tip)}
+              />
+            );
+          })}
+        </Svg>
+
+        <View style={styles.legendFooter}>
+          <Text style={styles.tipText} numberOfLines={1}>
+            {selectedTip ?? ''}
           </Text>
-          <Text style={[styles.volumeSubtext, { color: colors.mutedText }]}>
-            {totalDistractions} total logged
-          </Text>
+          <View style={styles.legend}>
+            <Text style={styles.legendText}>Less</Text>
+            <View style={[styles.swatch, { backgroundColor: Palette.heatEmpty }]} />
+            <View style={[styles.swatch, { backgroundColor: Palette.heatLow }]} />
+            <View style={[styles.swatch, { backgroundColor: Palette.heatHigh }]} />
+            <View style={[styles.swatch, { backgroundColor: Palette.heatPeak }]} />
+            <Text style={styles.legendText}>More</Text>
+          </View>
         </View>
 
-        {totalDistractions === 0 ? (
-          <Text style={[styles.emptyNotice, { color: colors.mutedText }]}>
-            No distractions recorded yet. Clean focus!
-          </Text>
-        ) : (
-          <View style={styles.categoryList}>
-            {Object.entries(distractionCategoryCounts).map(([cat, count]) => {
-              const percent = Math.round((count / totalDistractions) * 100);
-              return (
-                <View key={cat} style={styles.distractionRow}>
-                  <View style={styles.distractionLabelRow}>
-                    <Text style={[styles.catName, { color: colors.text }]}>{cat}</Text>
-                    <Text style={[styles.catCount, { color: colors.mutedText }]}>
-                      {count} ({percent}%)
-                    </Text>
-                  </View>
-                  <View style={[styles.trackBg, { backgroundColor: colors.border }]}>
-                    <View style={[styles.fillBar, { backgroundColor: colors.text, width: `${percent}%` }]} />
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        )}
+        {selectedTip ? (
+          <Pressable
+            onPress={() => setSelectedTip(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Clear selection"
+            style={styles.clearTipBtn}
+          >
+            <Text style={styles.legendText}>Clear</Text>
+          </Pressable>
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -341,197 +260,77 @@ export function StatsJournal() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 160,
-    gap: 14,
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 36,
+    paddingBottom: 28,
+    backgroundColor: Palette.background,
   },
-  row2Cols: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-  },
-  halfCard: {
-    flex: 1,
-    minHeight: 140,
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 16,
-    justifyContent: 'space-between',
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cardBottomCol: {
-    gap: 2,
-    marginTop: 10,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  cardSubtext: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  bigStatRow: {
+  summary: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 4,
-    marginBottom: 4,
+    gap: 36,
+    flexWrap: 'wrap',
+    paddingBottom: 32,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.borderSubtle,
   },
-  bigStatNum: {
-    fontSize: 34,
-    fontWeight: '800',
-    letterSpacing: -1,
+  statNum: {
+    fontFamily: monoFontFamily,
+    fontSize: 28,
+    fontWeight: '300',
+    letterSpacing: -0.8,
+    lineHeight: 32,
+    color: Palette.text,
     fontVariant: ['tabular-nums'],
   },
-  bigStatUnit: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  fullCard: {
-    width: '100%',
-    borderRadius: 26,
-    borderWidth: 1,
-    padding: 18,
-    gap: 16,
-  },
-  cardDivider: {
-    height: 1,
-    width: '100%',
-    opacity: 0.6,
-  },
-  dayProgressRow: {
-    gap: 8,
-  },
-  progressTextRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  percentBadge: {
-    fontSize: 14,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  progressBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  routineTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  routineSubtext: {
+  statLabel: {
+    fontFamily: sansFontFamily,
     fontSize: 12,
-    fontWeight: '500',
+    color: Palette.subtleText,
+    marginTop: 6,
   },
-  volumeHeaderRow: {
+  block: {
+    paddingVertical: 28,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.borderSubtle,
+  },
+  heatmapBlock: {
+    paddingTop: 28,
+  },
+  legendFooter: {
+    marginTop: 12,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  volumeTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  volumeSubtext: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  volumeNum: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    fontVariant: ['tabular-nums'],
-  },
-  volumeUnit: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  chartContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    height: 90,
-    paddingTop: 10,
-  },
-  chartColumn: {
     alignItems: 'center',
-    flex: 1,
-    gap: 6,
-  },
-  chartValueText: {
-    fontSize: 10,
-    fontWeight: '600',
-    height: 14,
-    fontVariant: ['tabular-nums'],
-  },
-  barWrapper: {
-    width: 14,
-    height: 48,
-    borderRadius: 7,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  chartBar: {
-    width: '100%',
-    borderRadius: 7,
-  },
-  chartDayLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  distractionHeaderRow: {
-    gap: 2,
-  },
-  emptyNotice: {
-    fontSize: 13,
-    fontStyle: 'italic',
-  },
-  categoryList: {
+    justifyContent: 'space-between',
     gap: 12,
   },
-  distractionRow: {
-    gap: 6,
+  tipText: {
+    fontFamily: monoFontFamily,
+    fontSize: 11,
+    color: Palette.mutedText,
+    flex: 1,
   },
-  distractionLabelRow: {
+  legend: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 0,
   },
-  catName: {
-    fontSize: 13,
-    fontWeight: '600',
+  legendText: {
+    fontFamily: sansFontFamily,
+    fontSize: 11,
+    color: Palette.subtleText,
   },
-  catCount: {
-    fontSize: 12,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
+  swatch: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
   },
-  trackBg: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  fillBar: {
-    height: '100%',
-    borderRadius: 3,
+  clearTipBtn: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    paddingRight: 12,
   },
 });

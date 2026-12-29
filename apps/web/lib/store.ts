@@ -1,378 +1,260 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type {
-    Session,
-    Distraction,
-    PlaylistItem,
-    TimerState,
-    ViewType,
-    TaskItem,
-    SubtaskItem,
-    TaskPriority,
-    BreakRatio,
-    SoundChannelState,
-    SoundChannelId,
-} from "@minifocus/types";
-import { DEFAULT_CHANNELS } from "@minifocus/utils";
+import type { BreakRatio, Session, TaskItem, TimerState, ViewType } from "@minifocus/types";
 
-export type {
-    Session,
-    Distraction,
-    PlaylistItem,
-    TimerState,
-    ViewType,
-    TaskItem,
-    SubtaskItem,
-    TaskPriority,
-    BreakRatio,
-    SoundChannelState,
-    SoundChannelId,
+export type { BreakRatio, Session, TaskItem, TimerState, ViewType };
+export type WebViewType = Exclude<ViewType, "shield">;
+
+interface PersistedSlice {
+  currentView: WebViewType;
+  timerState: TimerState;
+  timeLeft: number;
+  isActive: boolean;
+  autoStartBreak: boolean;
+  autoStartFlow: boolean;
+  breakRatio: BreakRatio;
+  tasks: TaskItem[];
+  selectedTaskId: string | null;
+  sessions: Session[];
+}
+
+interface AppState extends PersistedSlice {
+  setView: (view: WebViewType) => void;
+  setTimerState: (state: TimerState) => void;
+  setTimeLeft: (time: number | ((prev: number) => number)) => void;
+  setIsActive: (active: boolean) => void;
+  setAutoStartBreak: (enabled: boolean) => void;
+  setAutoStartFlow: (enabled: boolean) => void;
+  setBreakRatio: (ratio: BreakRatio) => void;
+  addTask: (text: string) => void;
+  toggleTask: (id: string) => void;
+  deleteTask: (id: string) => void;
+  setSelectedTaskId: (id: string | null) => void;
+  addSession: (session: Session) => void;
+  resetAllData: () => void;
+}
+
+const DEFAULT_STATE: PersistedSlice = {
+  currentView: "focus",
+  timerState: "FLOW",
+  timeLeft: 0,
+  isActive: false,
+  autoStartBreak: true,
+  autoStartFlow: false,
+  breakRatio: "1/5",
+  tasks: [],
+  selectedTaskId: null,
+  sessions: [],
 };
 
-interface AppState {
-    currentView: ViewType;
-    setView: (view: ViewType) => void;
+function sanitizeView(raw: unknown): WebViewType {
+  if (typeof raw !== "string") return "focus";
+  const normalized = raw.toLowerCase();
+  if (normalized === "tasks") return "tasks";
+  if (normalized === "stats" || normalized === "journal") return "stats";
+  if (normalized === "settings") return "settings";
+  return "focus";
+}
 
-    audioSourceType: "lofi" | "soundscape";
-    setAudioSourceType: (type: "lofi" | "soundscape") => void;
-    soundChannels: SoundChannelState[];
-    setChannelVolume: (id: SoundChannelId, volume: number) => void;
-    toggleChannel: (id: SoundChannelId) => void;
-    applySoundscapePreset: (channels: Partial<Record<SoundChannelId, number>>) => void;
+function sanitizeTimerState(raw: unknown): TimerState {
+  return raw === "BREAK" ? "BREAK" : "FLOW";
+}
 
-    localUrl: string;
-    localPlaylist: PlaylistItem[];
-    setMediaUrl: (url: string) => void;
-    mediaPlayerOpen: boolean;
-    setMediaPlayerOpen: (open: boolean) => void;
-    isMusicPlaying: boolean;
-    setIsMusicPlaying: (playing: boolean) => void;
-    musicVolume: number;
-    setMusicVolume: (volume: number) => void;
-    musicEnabled: boolean;
-    setMusicEnabled: (enabled: boolean) => void;
-    isMusicMuted: boolean;
-    setIsMusicMuted: (muted: boolean) => void;
-    soundEnabled: boolean;
-    setSoundEnabled: (enabled: boolean) => void;
-    soundEffectVolume: number;
-    setSoundEffectVolume: (volume: number) => void;
-    soundEffectEnabled: boolean;
-    setSoundEffectEnabled: (enabled: boolean) => void;
+function sanitizeBreakRatio(raw: unknown): BreakRatio {
+  if (raw === "1/4" || raw === "1/3" || raw === "1/5") return raw;
+  return "1/5";
+}
 
-    timerMode: "STOPWATCH";
-    timerState: TimerState;
-    timeLeft: number;
-    isActive: boolean;
-    sessionStartTime: string | null;
-    autoStartBreak: boolean;
-    autoStartFlow: boolean;
-    breakRatio: BreakRatio;
-    setTimerMode: (mode: "STOPWATCH") => void;
-    setTimerState: (state: TimerState) => void;
-    setTimeLeft: (time: number | ((prev: number) => number)) => void;
-    setIsActive: (active: boolean) => void;
-    setSessionStartTime: (time: string | null) => void;
-    setAutoStartBreak: (enabled: boolean) => void;
-    setAutoStartFlow: (enabled: boolean) => void;
-    setBreakRatio: (ratio: BreakRatio) => void;
+function sanitizeTasks(raw: unknown): TaskItem[] {
+  if (!Array.isArray(raw)) return [];
+  const next: TaskItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const candidate = item as Record<string, unknown>;
+    if (typeof candidate.id !== "string" || typeof candidate.text !== "string") continue;
+    const trimmed = candidate.text.trim();
+    if (!trimmed) continue;
+    const task: TaskItem = {
+      id: candidate.id,
+      text: trimmed,
+      completed: Boolean(candidate.completed),
+    };
+    if (task.completed && typeof candidate.completedAt === "string") {
+      task.completedAt = candidate.completedAt;
+    }
+    next.push(task);
+  }
+  return next;
+}
 
-    tasks: TaskItem[];
-    selectedTaskId: string | null;
-    addTask: (task: { text: string; priority?: TaskPriority; deadline?: string; estimatedMinutes?: number }) => void;
-    toggleTask: (id: string) => void;
-    updateTask: (id: string, updates: Partial<TaskItem>) => void;
-    deleteTask: (id: string) => void;
-    addSubtask: (taskId: string, text: string) => void;
-    toggleSubtask: (taskId: string, subtaskId: string) => void;
-    deleteSubtask: (taskId: string, subtaskId: string) => void;
-    setSelectedTaskId: (id: string | null) => void;
+function sanitizeSessions(raw: unknown): Session[] {
+  if (!Array.isArray(raw)) return [];
+  const next: Session[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const candidate = item as Record<string, unknown>;
+    if (
+      typeof candidate.id !== "string" ||
+      typeof candidate.duration !== "number" ||
+      !Number.isFinite(candidate.duration) ||
+      candidate.duration < 0
+    ) {
+      continue;
+    }
+    let date = "";
+    if (typeof candidate.date === "string" && candidate.date) {
+      date = candidate.date;
+    } else if (
+      typeof candidate.timestamp === "number" &&
+      Number.isFinite(candidate.timestamp)
+    ) {
+      const parsed = new Date(candidate.timestamp);
+      if (!Number.isNaN(parsed.getTime())) {
+        date = parsed.toISOString();
+      }
+    }
+    if (!date) continue;
+    const session: Session = {
+      id: candidate.id,
+      date,
+      duration: candidate.duration,
+      mode: typeof candidate.mode === "string" ? candidate.mode : "FLOW",
+    };
+    if (typeof candidate.taskId === "string") {
+      session.taskId = candidate.taskId;
+    }
+    if (typeof candidate.taskName === "string") {
+      session.taskName = candidate.taskName;
+    }
+    next.push(session);
+  }
+  return next;
+}
 
-    sessions: Session[];
-    distractions: Distraction[];
+function sanitizePersistedState(raw: unknown): PersistedSlice {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_STATE };
+  const input = raw as Record<string, unknown>;
+  const tasks = sanitizeTasks(input.tasks);
+  const selectedId =
+    typeof input.selectedTaskId === "string" &&
+    tasks.some((task) => task.id === input.selectedTaskId && !task.completed)
+      ? input.selectedTaskId
+      : null;
 
-    deepFocusMode: boolean;
-    setDeepFocusMode: (mode: boolean) => void;
-    theme: "light" | "dark";
-    setTheme: (theme: "light" | "dark") => void;
-
-    addSession: (session: Session) => void;
-    addDistraction: (category: string) => void;
-
-    resetAllData: () => void;
+  return {
+    currentView: sanitizeView(input.currentView),
+    timerState: sanitizeTimerState(input.timerState),
+    timeLeft:
+      typeof input.timeLeft === "number" && Number.isFinite(input.timeLeft) && input.timeLeft >= 0
+        ? Math.floor(input.timeLeft)
+        : 0,
+    isActive: Boolean(input.isActive),
+    autoStartBreak:
+      typeof input.autoStartBreak === "boolean" ? input.autoStartBreak : true,
+    autoStartFlow:
+      typeof input.autoStartFlow === "boolean" ? input.autoStartFlow : false,
+    breakRatio: sanitizeBreakRatio(input.breakRatio),
+    tasks,
+    selectedTaskId: selectedId,
+    sessions: sanitizeSessions(input.sessions),
+  };
 }
 
 export const useAppStore = create<AppState>()(
-    persist(
-        (set) => ({
-            currentView: "FOCUS",
-            setView: (view) => set({ currentView: view }),
+  persist(
+    (set) => ({
+      ...DEFAULT_STATE,
 
-            audioSourceType: "lofi",
-            setAudioSourceType: (type) => set({ audioSourceType: type }),
-            soundChannels: DEFAULT_CHANNELS,
-            setChannelVolume: (id, volume) =>
-                set((state) => ({
-                    soundChannels: state.soundChannels.map((ch) =>
-                        ch.id === id ? { ...ch, volume } : ch
-                    ),
-                })),
-            toggleChannel: (id) =>
-                set((state) => ({
-                    soundChannels: state.soundChannels.map((ch) =>
-                        ch.id === id ? { ...ch, enabled: !ch.enabled } : ch
-                    ),
-                })),
-            applySoundscapePreset: (presetChannels) =>
-                set((state) => ({
-                    soundChannels: state.soundChannels.map((ch) => {
-                        const targetVol = presetChannels[ch.id];
-                        if (targetVol !== undefined) {
-                            return { ...ch, volume: targetVol, enabled: true };
-                        }
-                        return { ...ch, enabled: false };
-                    }),
-                })),
+      setView: (view) => set({ currentView: view }),
+      setTimerState: (timerState) => set({ timerState }),
+      setTimeLeft: (timeOrFn) =>
+        set((state) => ({
+          timeLeft:
+            typeof timeOrFn === "function" ? timeOrFn(state.timeLeft) : timeOrFn,
+        })),
+      setIsActive: (isActive) => set({ isActive }),
+      setAutoStartBreak: (autoStartBreak) => set({ autoStartBreak }),
+      setAutoStartFlow: (autoStartFlow) => set({ autoStartFlow }),
+      setBreakRatio: (breakRatio) => set({ breakRatio }),
 
-            localUrl: "/music1.mp3",
-            localPlaylist: [
-                {
-                    id: "local-1",
-                    title: "Lofi-Beats",
-                    artist: "Lofi-Beats",
-                    url: "/music1.mp3",
-                },
-            ],
-
-            setMediaUrl: (url) => set({ localUrl: url }),
-            mediaPlayerOpen: false,
-            setMediaPlayerOpen: (open) => set({ mediaPlayerOpen: open }),
-            isMusicPlaying: false,
-            setIsMusicPlaying: (playing) => set({ isMusicPlaying: playing }),
-            musicVolume: 60,
-            setMusicVolume: (volume) => set({ musicVolume: volume }),
-            musicEnabled: true,
-            setMusicEnabled: (enabled) => set({ musicEnabled: enabled, ...(enabled ? {} : { isMusicPlaying: false }) }),
-            isMusicMuted: false,
-            setIsMusicMuted: (muted) => set({ isMusicMuted: muted }),
-            soundEnabled: true,
-            setSoundEnabled: (enabled) => set({ soundEnabled: enabled, ...(enabled ? {} : { isMusicPlaying: false }) }),
-            soundEffectVolume: 80,
-            setSoundEffectVolume: (volume) => set({ soundEffectVolume: volume }),
-            soundEffectEnabled: true,
-            setSoundEffectEnabled: (enabled) => set({ soundEffectEnabled: enabled }),
-
-            timerMode: "STOPWATCH",
-            timerState: "FLOW",
-            timeLeft: 0,
-            isActive: false,
-            sessionStartTime: null,
-            setTimerMode: (mode) => set({ timerMode: mode }),
-            setTimerState: (state) => set({ timerState: state }),
-            setTimeLeft: (timeOrFn) =>
-                set((state) => ({
-                    timeLeft: typeof timeOrFn === "function" ? timeOrFn(state.timeLeft) : timeOrFn,
-                })),
-            setIsActive: (active) => set({ isActive: active }),
-            setSessionStartTime: (time) => set({ sessionStartTime: time }),
-            autoStartBreak: true,
-            setAutoStartBreak: (enabled) => set({ autoStartBreak: enabled }),
-            autoStartFlow: true,
-            setAutoStartFlow: (enabled) => set({ autoStartFlow: enabled }),
-            breakRatio: "1/5",
-            setBreakRatio: (ratio) => set({ breakRatio: ratio }),
-
-            tasks: [],
-            selectedTaskId: null,
-            addTask: ({ text, priority = "medium", deadline, estimatedMinutes }) =>
-                set((state) => ({
-                    tasks: [
-                        {
-                            id: crypto.randomUUID(),
-                            text: text.trim(),
-                            completed: false,
-                            priority,
-                            deadline: deadline || undefined,
-                            estimatedMinutes: estimatedMinutes && estimatedMinutes > 0 ? estimatedMinutes : undefined,
-                            subtasks: [],
-                        },
-                        ...state.tasks,
-                    ],
-                })),
-            toggleTask: (id) =>
-                set((state) => {
-                    let shouldClearSelected = false;
-                    const tasks = state.tasks.map((task) => {
-                        if (task.id !== id) return task;
-                        const nextCompleted = !task.completed;
-                        if (nextCompleted && state.selectedTaskId === id) {
-                            shouldClearSelected = true;
-                        }
-                        return {
-                            ...task,
-                            completed: nextCompleted,
-                            completedAt: nextCompleted
-                                ? (task.completedAt || new Date().toISOString())
-                                : undefined,
-                            subtasks: (task.subtasks || []).map((sub) => ({
-                                ...sub,
-                                completed: nextCompleted,
-                            })),
-                        };
-                    });
-                    return {
-                        tasks,
-                        selectedTaskId: shouldClearSelected ? null : state.selectedTaskId,
-                    };
-                }),
-            updateTask: (id, updates) =>
-                set((state) => ({
-                    tasks: state.tasks.map((task) =>
-                        task.id === id ? { ...task, ...updates } : task,
-                    ),
-                    selectedTaskId:
-                        updates.completed === true && state.selectedTaskId === id
-                            ? null
-                            : state.selectedTaskId,
-                })),
-            deleteTask: (id) =>
-                set((state) => ({
-                    tasks: state.tasks.filter((task) => task.id !== id),
-                    selectedTaskId: state.selectedTaskId === id ? null : state.selectedTaskId,
-                })),
-            addSubtask: (taskId, text) =>
-                set((state) => ({
-                    tasks: state.tasks.map((task) => {
-                        if (task.id !== taskId) return task;
-                        const subtasks = [
-                            ...(task.subtasks || []),
-                            {
-                                id: crypto.randomUUID(),
-                                text: text.trim(),
-                                completed: false,
-                            },
-                        ];
-                        return {
-                            ...task,
-                            completed: false,
-                            completedAt: undefined,
-                            subtasks,
-                        };
-                    }),
-                })),
-            toggleSubtask: (taskId, subtaskId) =>
-                set((state) => {
-                    let shouldClearSelected = false;
-                    const tasks = state.tasks.map((task) => {
-                        if (task.id !== taskId) return task;
-                        const subtasks = (task.subtasks || []).map((sub) =>
-                            sub.id === subtaskId ? { ...sub, completed: !sub.completed } : sub,
-                        );
-                        const allCompleted = subtasks.length > 0 && subtasks.every((sub) => sub.completed);
-                        if (allCompleted && state.selectedTaskId === taskId) {
-                            shouldClearSelected = true;
-                        }
-                        return {
-                            ...task,
-                            completed: allCompleted,
-                            completedAt: allCompleted
-                                ? (task.completed ? task.completedAt : new Date().toISOString())
-                                : undefined,
-                            subtasks,
-                        };
-                    });
-                    return {
-                        tasks,
-                        selectedTaskId: shouldClearSelected ? null : state.selectedTaskId,
-                    };
-                }),
-            deleteSubtask: (taskId, subtaskId) =>
-                set((state) => {
-                    let shouldClearSelected = false;
-                    const tasks = state.tasks.map((task) => {
-                        if (task.id !== taskId) return task;
-                        const subtasks = (task.subtasks || []).filter((sub) => sub.id !== subtaskId);
-                        if (subtasks.length === 0) {
-                            return { ...task, subtasks };
-                        }
-                        const allCompleted = subtasks.every((sub) => sub.completed);
-                        if (allCompleted && state.selectedTaskId === taskId) {
-                            shouldClearSelected = true;
-                        }
-                        return {
-                            ...task,
-                            completed: allCompleted,
-                            completedAt: allCompleted
-                                ? (task.completed ? task.completedAt : new Date().toISOString())
-                                : undefined,
-                            subtasks,
-                        };
-                    });
-                    return {
-                        tasks,
-                        selectedTaskId: shouldClearSelected ? null : state.selectedTaskId,
-                    };
-                }),
-            setSelectedTaskId: (id) => set({ selectedTaskId: id }),
-
-            sessions: [],
-            distractions: [],
-
-            deepFocusMode: false,
-            setDeepFocusMode: (mode) => set({ deepFocusMode: mode }),
-            theme: "dark" as "light" | "dark",
-            setTheme: (theme) => set({ theme }),
-
-            addSession: (session) =>
-                set((state) => ({
-                    sessions: [...(state.sessions || []), session],
-                })),
-
-            addDistraction: (category) =>
-                set((state) => ({
-                    distractions: [...(state.distractions || []), {
-                        id: crypto.randomUUID(),
-                        timestamp: new Date().toISOString(),
-                        category,
-                    }],
-                })),
-
-            resetAllData: () => {
-                useAppStore.persist.clearStorage();
-                set({
-                    currentView: "FOCUS",
-                    audioSourceType: "lofi",
-                    soundChannels: DEFAULT_CHANNELS,
-                    localUrl: "/music1.mp3",
-                    localPlaylist: [
-                        {
-                            id: "local-1",
-                            title: "Lofi-Beats",
-                            artist: "Lofi-Beats",
-                            url: "/music1.mp3",
-                        },
-                    ],
-                    mediaPlayerOpen: false,
-                    isMusicPlaying: false,
-                    timerMode: "STOPWATCH",
-                    timerState: "FLOW",
-                    timeLeft: 0,
-                    isActive: false,
-                    sessionStartTime: null,
-                    autoStartBreak: true,
-                    autoStartFlow: true,
-                    breakRatio: "1/5",
-                    tasks: [],
-                    selectedTaskId: null,
-                    sessions: [],
-                    distractions: [],
-                    deepFocusMode: false,
-                    theme: "dark" as "light" | "dark",
-                });
+      addTask: (text) => {
+        const trimmed = text.trim();
+        if (!trimmed) return;
+        set((state) => ({
+          tasks: [
+            {
+              id: crypto.randomUUID(),
+              text: trimmed,
+              completed: false,
             },
+            ...state.tasks,
+          ],
+        }));
+      },
+
+      toggleTask: (id) =>
+        set((state) => {
+          let shouldClearSelected = false;
+          const tasks = state.tasks.map((task) => {
+            if (task.id !== id) return task;
+            const nextCompleted = !task.completed;
+            if (nextCompleted && state.selectedTaskId === id) {
+              shouldClearSelected = true;
+            }
+            const updated: TaskItem = {
+              id: task.id,
+              text: task.text,
+              completed: nextCompleted,
+            };
+            if (nextCompleted) {
+              updated.completedAt = task.completedAt || new Date().toISOString();
+            }
+            return updated;
+          });
+          return {
+            tasks,
+            selectedTaskId: shouldClearSelected ? null : state.selectedTaskId,
+          };
         }),
-        {
-            name: "focus-app-storage-v2",
-        },
-    ),
+
+      deleteTask: (id) =>
+        set((state) => ({
+          tasks: state.tasks.filter((task) => task.id !== id),
+          selectedTaskId: state.selectedTaskId === id ? null : state.selectedTaskId,
+        })),
+
+      setSelectedTaskId: (id) => set({ selectedTaskId: id }),
+
+      addSession: (session) =>
+        set((state) => ({
+          sessions: [...state.sessions, session],
+        })),
+
+      resetAllData: () => {
+        useAppStore.persist.clearStorage();
+        set({ ...DEFAULT_STATE });
+      },
+    }),
+    {
+      name: "focus-app-storage-v2",
+      version: 2,
+      migrate: (persistedState) => sanitizePersistedState(persistedState),
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        ...sanitizePersistedState(persistedState),
+      }),
+      partialize: (state): PersistedSlice => ({
+        currentView: state.currentView,
+        timerState: state.timerState,
+        timeLeft: state.timeLeft,
+        isActive: state.isActive,
+        autoStartBreak: state.autoStartBreak,
+        autoStartFlow: state.autoStartFlow,
+        breakRatio: state.breakRatio,
+        tasks: state.tasks,
+        selectedTaskId: state.selectedTaskId,
+        sessions: state.sessions,
+      }),
+    },
+  ),
 );

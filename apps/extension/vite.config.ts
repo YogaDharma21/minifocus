@@ -26,7 +26,7 @@ function stripModulePreload() {
 }
 
 export default defineConfig({
-  base: './',
+  base: "./",
   server: {
     port: 5174,
     strictPort: true,
@@ -45,7 +45,6 @@ export default defineConfig({
       input: {
         popup: path.resolve(__dirname, "popup.html"),
         blocked: path.resolve(__dirname, "blocked.html"),
-        offscreen: path.resolve(__dirname, "offscreen.html"),
         background: path.resolve(__dirname, "src/background/background.ts"),
       },
       output: {
@@ -61,4 +60,3 @@ export default defineConfig({
     },
   },
 });
-

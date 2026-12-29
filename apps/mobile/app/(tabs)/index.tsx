@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, ScrollView } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { FocusTimer } from '@/components/modules/FocusTimer';
+import { Palette } from '@/constants/theme';
 import { useAppStore } from '@/lib/store';
 
 export default function FocusScreen() {
@@ -11,20 +12,15 @@ export default function FocusScreen() {
   }, [setView]);
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={styles.container}>
       <FocusTimer />
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingBottom: 160,
+    flex: 1,
+    backgroundColor: Palette.background,
   },
 });

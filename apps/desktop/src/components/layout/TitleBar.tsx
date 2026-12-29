@@ -1,21 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { Minus, Square, Copy, X, Pin, PictureInPicture2 } from 'lucide-react';
-import { electron } from '../../lib/electron';
-import { useDesktopStore } from '../../lib/store';
-import { FloatingTimerCapsule } from './FloatingTimerCapsule';
-import iconUrl from '../../../public/icon.png';
+import React, { useEffect, useState } from "react";
+import { electron } from "../../lib/electron";
+import { useDesktopStore } from "../../lib/store";
 
 export const TitleBar: React.FC = () => {
-  const { 
-    isAlwaysOnTop, 
-    setAlwaysOnTop, 
-    setMiniMode,
-  } = useDesktopStore();
+  const setMiniMode = useDesktopStore((state) => state.setMiniMode);
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-
     electron
       .isMaximized()
       .then((maximized) => {
@@ -33,74 +25,97 @@ export const TitleBar: React.FC = () => {
     };
   }, []);
 
-  const handleTogglePin = async () => {
-    const nextState = !isAlwaysOnTop;
-    electron.setAlwaysOnTop(nextState);
-    setAlwaysOnTop(nextState);
-  };
-
-  const handleMaximize = () => {
-    electron.maximizeWindow();
-  };
-
   return (
-    <header className="h-10 w-full bg-secondary border-b border-border flex items-center justify-between px-3 select-none drag-region text-xs text-muted-foreground relative z-50 shrink-0">
-      <div className="flex items-center gap-2.5 no-drag">
-        <img src={iconUrl} className="w-5 h-5 rounded-md object-contain shadow-sm" alt="MiniFocus Desktop" />
-        <span className="font-bold text-foreground tracking-tight text-xs">MiniFocus Desktop</span>
-      </div>
+    <header className="desktop-header drag-region">
+      <span className="desktop-header-title">MiniFocus Desktop</span>
 
-      {/* Center slot: timer capsule (visible on non-FOCUS views), optically
-          centered in the header and vertically aligned via items-center. */}
-      <div className="flex-1 flex justify-center no-drag min-w-0">
-        <FloatingTimerCapsule />
-      </div>
-
-      <div className="flex items-center gap-1 no-drag">
+      <div className="desktop-header-actions no-drag">
         <button
+          type="button"
           onClick={() => setMiniMode(true)}
-          title="Mini Timer Mode (Ctrl+Alt+M)"
-          className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          className="text-link is-subtle"
+          aria-label="Mini timer"
         >
-          <PictureInPicture2 className="w-3.5 h-3.5" />
+          Mini
         </button>
 
         <button
-          onClick={handleTogglePin}
-          title={isAlwaysOnTop ? "Unpin Always on Top" : "Pin Always on Top"}
-          className={`p-1.5 rounded-md transition-colors ${
-            isAlwaysOnTop 
-              ? 'bg-muted text-foreground border border-border' 
-              : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Pin className="w-3.5 h-3.5" />
-        </button>
-
-        <div className="h-4 w-px bg-border mx-1" />
-
-        <button
+          type="button"
           onClick={() => electron.minimizeWindow()}
+          className="win-ctrl-btn"
+          aria-label="Minimize"
           title="Minimize"
-          className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
         >
-          <Minus className="w-3.5 h-3.5" />
+          <svg
+            width={12}
+            height={12}
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.4}
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <line x1="2" y1="6" x2="10" y2="6" />
+          </svg>
         </button>
 
         <button
-          onClick={handleMaximize}
+          type="button"
+          onClick={() => electron.maximizeWindow()}
+          className="win-ctrl-btn"
+          aria-label={isMaximized ? "Restore" : "Maximize"}
           title={isMaximized ? "Restore" : "Maximize"}
-          className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
         >
-          {isMaximized ? <Copy className="w-3 h-3" /> : <Square className="w-3.5 h-3.5" />}
+          {isMaximized ? (
+            <svg
+              width={12}
+              height={12}
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.2}
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2" y="4" width="6" height="6" />
+              <polyline points="4 4 4 2 10 2 10 8 8 8" />
+            </svg>
+          ) : (
+            <svg
+              width={12}
+              height={12}
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.2}
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2.5" y="2.5" width="7" height="7" />
+            </svg>
+          )}
         </button>
 
         <button
+          type="button"
           onClick={() => electron.closeWindow()}
+          className="win-ctrl-btn is-close"
+          aria-label="Close"
           title="Close"
-          className="p-1.5 rounded-md hover:bg-destructive/20 hover:text-destructive text-muted-foreground transition-colors"
         >
-          <X className="w-3.5 h-3.5" />
+          <svg
+            width={12}
+            height={12}
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.4}
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" />
+          </svg>
         </button>
       </div>
     </header>

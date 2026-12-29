@@ -1,75 +1,79 @@
-import React, { useEffect } from 'react';
-import { playCompletionSound, registerAutoplayUnlock } from '../../lib/sound';
-import { useDesktopStore } from '../../lib/store';
-import { electron } from '../../lib/electron';
+import React, { useEffect } from "react";
+import { useDesktopStore } from "../../lib/store";
+import { electron } from "../../lib/electron";
 
 export const GlobalTimerEngine: React.FC = () => {
-  const {
-    timeLeft,
-    setTimeLeft,
-    setTimerState,
-    flowTimeElapsed,
-    setFlowTimeElapsed,
-    timerState,
-    isActive,
-    setIsActive,
-    setDeepFocusMode,
-    setIsMusicPlaying,
-    autoStartFlow,
-  } = useDesktopStore();
-
-  const prevTimerRef = React.useRef({ isActive, timerState });
+  const isActive = useDesktopStore((state) => state.isActive);
+  const timerState = useDesktopStore((state) => state.timerState);
 
   useEffect(() => {
-    registerAutoplayUnlock();
-  }, []);
+    if (!isActive) return;
 
-  useEffect(() => {
-    const prev = prevTimerRef.current;
-    const isRunningFlow = isActive && timerState === 'FLOW';
-    const wasRunningFlow = prev.isActive && prev.timerState === 'FLOW';
-    if (isRunningFlow && !wasRunningFlow) {
-      setIsMusicPlaying(true);
-    } else if (!isRunningFlow && wasRunningFlow) {
-      setIsMusicPlaying(false);
-    }
-    prevTimerRef.current = { isActive, timerState };
-  }, [isActive, timerState, setIsMusicPlaying]);
+    const syncTick = () => {
+      const state = useDesktopStore.getState();
+      if (!state.isActive) return;
+      const now = Date.now();
 
-  useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-
-    if (isActive) {
-      interval = setInterval(() => {
-        if (timerState === 'BREAK') {
-          setTimeLeft((prev) => {
-            const next = prev - 1;
-            if (next <= 0) {
-              const breakNotification = {
-                title: 'Break Finished!',
-                body: 'Time to get back into flow.',
-              };
-              playCompletionSound(false, breakNotification);
-              setTimerState('FLOW');
-              if (autoStartFlow ?? true) {
-                setDeepFocusMode(true);
-              } else {
-                setIsActive(false);
-              }
-              return 0;
-            }
-            return next;
-          });
-        } else {
-          setFlowTimeElapsed((prev) => prev + 1);
+      if (state.timerState === "BREAK") {
+        let targetEnd = state.targetEndTime;
+        if (!targetEnd) {
+          targetEnd = now + Math.max(0, state.timeLeft) * 1000;
+          state.setTargetEndTime(targetEnd);
         }
-      }, 1000);
-    }
+        const remaining = Math.max(0, Math.round((targetEnd - now) / 1000));
+        if (remaining <= 0) {
+          electron.showNotification("Break finished", "Ready for flow.");
+          if (state.autoStartFlow) {
+            useDesktopStore.setState({
+              timerState: "FLOW",
+              timeLeft: 0,
+              flowTimeElapsed: 0,
+              isActive: true,
+              timerAnchorTimestamp: now,
+              targetEndTime: null,
+              sessionStartTime: new Date(now).toISOString(),
+            });
+          } else {
+            useDesktopStore.setState({
+              timerState: "FLOW",
+              timeLeft: 0,
+              flowTimeElapsed: 0,
+              isActive: false,
+              timerAnchorTimestamp: null,
+              targetEndTime: null,
+              sessionStartTime: null,
+            });
+          }
+          return;
+        }
+        if (remaining !== state.timeLeft) {
+          state.setTimeLeft(remaining);
+        }
+      } else {
+        let anchor = state.timerAnchorTimestamp;
+        if (!anchor) {
+          anchor = now - Math.max(0, state.flowTimeElapsed) * 1000;
+          state.setTimerAnchorTimestamp(anchor);
+        }
+        const elapsed = Math.max(0, Math.floor((now - anchor) / 1000));
+        if (elapsed !== state.flowTimeElapsed) {
+          state.setFlowTimeElapsed(elapsed);
+        }
+      }
+    };
+
+    syncTick();
+    const interval = setInterval(syncTick, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") syncTick();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      if (interval) clearInterval(interval);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [isActive, setFlowTimeElapsed, setTimeLeft, timerState, setTimerState, setIsActive, setDeepFocusMode, autoStartFlow]);
+  }, [isActive, timerState]);
 
   return null;
 };

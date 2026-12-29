@@ -23,39 +23,23 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("Popup ErrorBoundary caught an error:", error, errorInfo);
+    console.error("Popup error boundary:", error, errorInfo);
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-[420px] h-[580px] bg-background text-foreground flex flex-col items-center justify-center p-6 text-center font-mono select-none">
-          <div className="w-10 h-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
-          </div>
-          <h2 className="text-sm font-semibold tracking-wide uppercase mb-1">
-            Application Error
-          </h2>
-          <p className="text-xs text-muted-foreground mb-4 max-w-[280px] break-words">
-            {this.state.error?.message || "An unexpected error occurred while loading MiniFocus."}
+        <div className="error-boundary">
+          <h2 style={{ fontSize: 16, fontWeight: 500 }}>Something went wrong</h2>
+          <p className="muted" style={{ fontSize: 13, maxWidth: 280 }}>
+            {this.state.error?.message || "Unexpected error loading MiniFocus."}
           </p>
           <button
+            type="button"
+            className="btn-primary"
             onClick={() => window.location.reload()}
-            className="px-3 py-1.5 text-xs rounded border border-border bg-secondary hover:bg-secondary/80 font-mono transition-colors"
           >
-            Reload Extension
+            Reload
           </button>
         </div>
       );

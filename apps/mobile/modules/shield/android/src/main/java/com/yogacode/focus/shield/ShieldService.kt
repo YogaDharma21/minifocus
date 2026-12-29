@@ -91,7 +91,7 @@ class ShieldService : Service() {
     if (intent?.action == ACTION_SHOW_URL) {
       val title = intent.getStringExtra(EXTRA_TITLE) ?: "Blocked by MiniFocus"
       val subtitle = intent.getStringExtra(EXTRA_SUBTITLE)
-        ?: "Stay in Flow — this site is on your block list."
+        ?: "Stay in Flow. This site is on your block list."
       urlBrowserPkg = intent.getStringExtra(EXTRA_PACKAGE)
       mainHandler?.post { showOverlayNow("url", title, subtitle, null, null) }
     }
@@ -190,7 +190,7 @@ class ShieldService : Service() {
         showOverlayNow(
           pkg,
           "$label blocked",
-          "Stay in Flow — $label is on your block list.",
+          "Stay in Flow. $label is on your block list.",
           pkg,
           pkg,
         )
@@ -242,27 +242,18 @@ class ShieldService : Service() {
     }
 
     val dim = FrameLayout(this).apply {
-      setBackgroundColor(0xFF000000.toInt())
+      setBackgroundColor(0xFF14141B.toInt())
     }
     val card = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
       setPadding(dp(24), dp(28), dp(24), dp(24))
       background = GradientDrawable().apply {
-        setColor(0xFF18181B.toInt())
-        cornerRadius = dp(28).toFloat()
-        setStroke(dp(1), 0xFF27272A.toInt())
+        setColor(0xFF1C1C26.toInt())
+        cornerRadius = dp(8).toFloat()
+        setStroke(dp(1), 0x14FFFFFF.toInt())
       }
     }
-    val eyebrow = TextView(this).apply {
-      text = "FOCUS SHIELD"
-      textSize = 10f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(0xFFA1A1AA.toInt())
-      gravity = Gravity.CENTER
-      setPadding(0, 0, 0, dp(12))
-    }
-    card.addView(eyebrow)
     if (icon != null) {
       val iconView = ImageView(this).apply {
         setImageDrawable(icon)
@@ -275,13 +266,13 @@ class ShieldService : Service() {
       text = titleText
       textSize = 22f
       setTypeface(typeface, Typeface.BOLD)
-      setTextColor(0xFFFAFAFA.toInt())
+      setTextColor(0xFFE8E8E2.toInt())
       gravity = Gravity.CENTER
     }
     val subtitle = TextView(this).apply {
       text = subtitleText
       textSize = 13f
-      setTextColor(0xFFA1A1AA.toInt())
+      setTextColor(0xFFA2A5B2.toInt())
       gravity = Gravity.CENTER
       setPadding(0, dp(8), 0, dp(24))
     }
@@ -289,10 +280,10 @@ class ShieldService : Service() {
       text = "Return to MiniFocus"
       textSize = 14f
       setTypeface(typeface, Typeface.BOLD)
-      setTextColor(0xFF18181B.toInt())
+      setTextColor(0xFFF2F4F8.toInt())
       background = GradientDrawable().apply {
-        setColor(0xFFFAFAFA.toInt())
-        cornerRadius = dp(14).toFloat()
+        setColor(0xFF506384.toInt())
+        cornerRadius = dp(6).toFloat()
       }
       setPadding(dp(16), dp(14), dp(16), dp(14))
       setOnClickListener {
@@ -315,11 +306,11 @@ class ShieldService : Service() {
     val closeBtn = Button(this).apply {
       text = "Close App"
       textSize = 14f
-      setTextColor(0xFFFAFAFA.toInt())
+      setTextColor(0xFFE8E8E2.toInt())
       background = GradientDrawable().apply {
         setColor(0x00000000)
-        cornerRadius = dp(14).toFloat()
-        setStroke(dp(1), 0xFF3F3F46.toInt())
+        cornerRadius = dp(6).toFloat()
+        setStroke(dp(1), 0x14FFFFFF.toInt())
       }
       setPadding(dp(16), dp(14), dp(16), dp(14))
       setOnClickListener {

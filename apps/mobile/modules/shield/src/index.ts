@@ -18,7 +18,6 @@ type FocusShieldNativeModule = {
   canDrawOverlays(): boolean;
   isServiceRunning(): boolean;
   isIgnoringBatteryOptimizations(): boolean;
-  isAccessibilityEnabled(): boolean;
   areNotificationsEnabled(): boolean;
   startShield(blockedApps: string[], urlBlocking: boolean, blockedSites: string[], allowedSites: string[]): boolean;
   stopShield(): boolean;
@@ -98,14 +97,6 @@ export function getInstalledApps(): InstalledShieldApp[] {
     return native?.getInstalledApps() ?? [];
   } catch {
     return [];
-  }
-}
-
-export function isAccessibilityEnabled(): boolean {
-  try {
-    return native?.isAccessibilityEnabled() ?? false;
-  } catch {
-    return false;
   }
 }
 

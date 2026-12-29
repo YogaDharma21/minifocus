@@ -19,8 +19,6 @@
         "@minifocus/ui": "workspace:*",
         "@minifocus/utils": "workspace:*",
         "clsx": "^2.1.1",
-        "date-fns": "^4.1.0",
-        "lucide-react": "^0.563.0",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
         "tailwind-merge": "^3.0.1",
@@ -53,7 +51,6 @@
             "public/**/*"
         ],
         "asarUnpack": [
-            "electron/external-audio-watch.ps1",
             "electron/win32-process-helper.exe"
         ],
         "win": {
