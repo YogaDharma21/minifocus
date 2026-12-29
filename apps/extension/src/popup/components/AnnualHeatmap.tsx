@@ -1,6 +1,5 @@
-import React, { useMemo, useState, useRef, useEffect } from "react";
-import { Calendar } from "lucide-react";
-import { buildAnnualHeatmapGrid, toDateKey, cn } from "@minifocus/utils";
+import { useEffect, useMemo, useRef } from "react";
+import { buildAnnualHeatmapGrid, toDateKey } from "@minifocus/utils";
 import type { Session } from "../../types";
 
 interface AnnualHeatmapProps {
@@ -8,24 +7,32 @@ interface AnnualHeatmapProps {
   liveElapsed?: number;
 }
 
-const WEEKDAY_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""];
+const CELL = 8;
+const GAP = 3;
+const STEP = CELL + GAP;
 
-export const AnnualHeatmap: React.FC<AnnualHeatmapProps> = ({
-  sessions,
-  liveElapsed = 0,
-}) => {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [hoveredCell, setHoveredCell] = useState<{
-    x: number;
-    y: number;
-    dateStr: string;
-    minutes: number;
-  } | null>(null);
+function formatDuration(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem === 0 ? `${h}h` : `${h}h ${rem}m`;
+}
+
+function heatColor(intensity: 0 | 1 | 2 | 3 | 4): string {
+  if (intensity === 1) return "rgba(80, 99, 132, 0.36)";
+  if (intensity === 2) return "rgba(80, 99, 132, 0.64)";
+  if (intensity === 3) return "#506384";
+  if (intensity === 4) return "#93add4";
+  return "#1d1d28";
+}
+
+export function AnnualHeatmap({ sessions, liveElapsed = 0 }: AnnualHeatmapProps) {
+  const wrapRef = useRef<HTMLDivElement>(null);
 
   const dailyMinutes = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const s of (sessions || [])) {
+    for (const s of sessions || []) {
       if (!s || !s.date) continue;
       const d = new Date(s.date);
       if (isNaN(d.getTime())) continue;
@@ -40,147 +47,61 @@ export const AnnualHeatmap: React.FC<AnnualHeatmapProps> = ({
   }, [sessions, liveElapsed]);
 
   const grid = useMemo(() => buildAnnualHeatmapGrid(dailyMinutes), [dailyMinutes]);
+  const todayKey = useMemo(() => toDateKey(new Date()), []);
 
   useEffect(() => {
-    if (containerRef.current) {
-      containerRef.current.scrollLeft = containerRef.current.scrollWidth;
+    if (wrapRef.current) {
+      wrapRef.current.scrollLeft = wrapRef.current.scrollWidth;
     }
   }, []);
 
-  const getCellColorClass = (intensity: 0 | 1 | 2 | 3 | 4) => {
-    switch (intensity) {
-      case 1:
-        return "bg-emerald-bg";
-      case 2:
-        return "bg-emerald/40";
-      case 3:
-        return "bg-emerald/70";
-      case 4:
-        return "bg-emerald";
-      default:
-        return "bg-surface-inset";
-    }
-  };
-
-  const cardWidth = cardRef.current?.clientWidth ?? 380;
+  const width = Math.max(CELL, grid.weeks.length * STEP - GAP);
+  const height = 7 * STEP - GAP;
 
   return (
-    <div
-      ref={cardRef}
-      className="p-3 rounded-xl border bg-card border-border flex flex-col gap-2.5 relative select-none"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-secondary border border-border text-foreground flex items-center justify-center">
-            <Calendar className="w-3.5 h-3.5 text-foreground" />
-          </div>
-          <span className="text-[10px] font-mono uppercase tracking-wider font-bold">
-            Annual Focus
-          </span>
-        </div>
-        <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
-          {grid.activeDays} active days
-        </span>
-      </div>
-
-      {/* Floating Tooltip */}
-      {hoveredCell && (
-        <div
-          className="absolute pointer-events-none z-30 px-2 py-1 -translate-x-1/2 -translate-y-full -mt-1.5 rounded-md bg-secondary border border-border text-[11px] font-mono text-foreground shadow-lg whitespace-nowrap"
-          style={{
-            left: Math.max(65, Math.min(cardWidth - 65, hoveredCell.x)),
-            top: hoveredCell.y,
-          }}
+    <>
+      <div className="chart-wrap" ref={wrapRef}>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          width={width}
+          height={height}
+          style={{ display: "block", maxWidth: "none", height: "auto" }}
+          role="img"
+          aria-label="Focus heatmap"
         >
-          <span className="font-bold tabular-nums">
-            {hoveredCell.minutes > 0 ? `${hoveredCell.minutes}m focus` : "No focus"}
-          </span>{" "}
-          <span className="text-muted-foreground">on {hoveredCell.dateStr}</span>
-        </div>
-      )}
-
-      {/* Grid Scroll Container */}
-      <div
-        ref={containerRef}
-        onScroll={() => setHoveredCell(null)}
-        className="relative overflow-x-auto pb-1 pt-0.5 select-none"
-      >
-        <div className="flex gap-1.5 min-w-max">
-          {/* Weekday Row Labels */}
-          <div className="flex flex-col gap-[2px] pt-3.5 shrink-0">
-            {WEEKDAY_LABELS.map((label, index) => (
-              <div
-                key={index}
-                className="h-[9px] text-[8px] font-mono text-muted-foreground flex items-center justify-end w-5 pr-1 leading-none"
-              >
-                {label}
-              </div>
-            ))}
-          </div>
-
-          {/* 52-53 Week Columns */}
-          <div className="flex gap-[2px]">
-            {grid.weeks.map((week) => (
-              <div
-                key={week.weekIndex}
-                className="flex flex-col gap-[2px] items-center"
-              >
-                {/* Month Label Header */}
-                <div className="h-3 text-[8px] font-mono text-muted-foreground flex items-center justify-start w-[9px] leading-none overflow-visible whitespace-nowrap">
-                  {week.monthLabel || ""}
-                </div>
-
-                {/* 7 Days in Week */}
-                {week.days.map((day) => (
-                  <div
-                    key={day.dateKey}
-                    title={`${day.minutes > 0 ? `${day.minutes}m focus` : "No focus"} on ${day.formattedDate}`}
-                    className={cn(
-                      "w-[9px] h-[9px] rounded-[1.5px] transition-colors duration-150",
-                      day.isValid
-                        ? getCellColorClass(day.intensity)
-                        : "opacity-0 pointer-events-none",
-                      day.isValid &&
-                        "hover:ring-1 hover:ring-foreground/50 cursor-pointer"
-                    )}
-                    onMouseEnter={(e) => {
-                      if (!day.isValid) return;
-                      const cellRect = e.currentTarget.getBoundingClientRect();
-                      const cardRect = cardRef.current?.getBoundingClientRect();
-                      if (cardRect) {
-                        setHoveredCell({
-                          x: cellRect.left - cardRect.left + cellRect.width / 2,
-                          y: cellRect.top - cardRect.top,
-                          dateStr: day.formattedDate,
-                          minutes: day.minutes,
-                        });
-                      }
-                    }}
-                    onMouseLeave={() => setHoveredCell(null)}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
+          {grid.weeks.map((week) =>
+            week.days.map((day) => {
+              if (!day.isValid) return null;
+              const x = week.weekIndex * STEP;
+              const y = day.dayOfWeek * STEP;
+              const label =
+                day.dateKey === todayKey
+                  ? `Today ${formatDuration(day.minutes)}`
+                  : `${day.formattedDate} ${formatDuration(day.minutes)}`;
+              return (
+                <rect
+                  key={day.dateKey}
+                  x={x}
+                  y={y}
+                  width={CELL}
+                  height={CELL}
+                  rx={2}
+                  fill={heatColor(day.intensity)}
+                  data-tip={label}
+                />
+              );
+            })
+          )}
+        </svg>
       </div>
-
-      {/* Footer Legend */}
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1.5 border-t border-border-subtle">
-        <span className="tabular-nums font-mono text-[10px]">
-          {grid.totalHours}h focused across {grid.activeDays} days
-        </span>
-        <div className="flex items-center gap-1.5 text-[9px] font-mono">
-          <span>Less</span>
-          <div className="w-[9px] h-[9px] rounded-[1.5px] bg-surface-inset border border-border-subtle" />
-          <div className="w-[9px] h-[9px] rounded-[1.5px] bg-emerald-bg" />
-          <div className="w-[9px] h-[9px] rounded-[1.5px] bg-emerald/40" />
-          <div className="w-[9px] h-[9px] rounded-[1.5px] bg-emerald/70" />
-          <div className="w-[9px] h-[9px] rounded-[1.5px] bg-emerald" />
-          <span>More</span>
-        </div>
+      <div className="heatmap-legend">
+        <span>Less</span>
+        <span className="heatmap-swatch" style={{ background: "#1d1d28" }} />
+        <span className="heatmap-swatch" style={{ background: "rgba(80, 99, 132, 0.36)" }} />
+        <span className="heatmap-swatch" style={{ background: "#506384" }} />
+        <span className="heatmap-swatch" style={{ background: "#93add4" }} />
+        <span>More</span>
       </div>
-    </div>
+    </>
   );
-};
+}
