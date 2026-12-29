@@ -23,7 +23,7 @@ export function downloadFile(content: string, filename: string, mimeType: string
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 export function validateBackupJson(raw: string): {
