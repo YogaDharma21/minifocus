@@ -67,7 +67,7 @@ export function AnnualHeatmap({
           width={width}
           height={height}
           style={{ display: "block", maxWidth: "none", height: "auto" }}
-          role="img"
+          role="group"
           aria-label="Focus heatmap"
           onPointerLeave={onHideTip}
         >
@@ -86,10 +86,14 @@ export function AnnualHeatmap({
                   height={CELL_SIZE}
                   rx={2}
                   tabIndex={0}
+                  aria-label={tip}
                   fill={intensityColor(day.intensity)}
                   onPointerMove={(event) => handleMove(event, tip)}
                   onFocus={(event) => handleFocus(event, tip)}
                   onBlur={onHideTip}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") onHideTip();
+                  }}
                 />
               );
             }),
