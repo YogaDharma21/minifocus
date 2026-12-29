@@ -1,11 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { TaskItem, TaskPriority, BreakRatio, SoundChannelState, SoundChannelId } from "@minifocus/types";
-import { DEFAULT_CHANNELS } from "@minifocus/utils";
+import type { BreakRatio, Session, TaskItem, TimerState } from "@minifocus/types";
 import {
   DEFAULT_SHIELD_CONFIG,
   ShieldConfig,
   ShieldViolation,
+  classifyShieldEntry,
   normalizeAppName,
   normalizeSite,
 } from "./shield";
@@ -13,69 +13,77 @@ import { electron } from "./electron";
 
 export type ViewType = "FOCUS" | "TASKS" | "JOURNAL" | "SHIELD" | "SETTINGS";
 
-export interface Session {
-  id: string;
-  date: string;
-  duration: number;
-  mode: "STOPWATCH";
-  taskId?: string;
-  taskName?: string;
+const VALID_VIEWS: ViewType[] = ["FOCUS", "TASKS", "JOURNAL", "SHIELD", "SETTINGS"];
+const VALID_RATIOS: BreakRatio[] = ["1/5", "1/4", "1/3"];
+
+function sanitizeTasks(rawTasks: unknown): TaskItem[] {
+  if (!Array.isArray(rawTasks)) return [];
+  return rawTasks
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as Record<string, unknown>).id === "string" &&
+        typeof (item as Record<string, unknown>).text === "string",
+    )
+    .map((item) => {
+      const task: TaskItem = {
+        id: item.id as string,
+        text: item.text as string,
+        completed: Boolean(item.completed),
+      };
+      if (typeof item.completedAt === "string") {
+        task.completedAt = item.completedAt;
+      }
+      return task;
+    });
 }
 
-export interface Distraction {
-  id: string;
-  timestamp: string;
-  category: string;
-  website?: string;
-  app?: string;
+function sanitizeSessions(rawSessions: unknown): Session[] {
+  if (!Array.isArray(rawSessions)) return [];
+  return rawSessions
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as Record<string, unknown>).id === "string" &&
+        typeof (item as Record<string, unknown>).date === "string",
+    )
+    .map((item) => {
+      const session: Session = {
+        id: item.id as string,
+        date: item.date as string,
+        duration: typeof item.duration === "number" && Number.isFinite(item.duration) ? Math.max(0, item.duration) : 0,
+        mode: typeof item.mode === "string" ? item.mode : "STOPWATCH",
+      };
+      if (typeof item.taskId === "string") session.taskId = item.taskId;
+      if (typeof item.taskName === "string") session.taskName = item.taskName;
+      return session;
+    });
+}
+
+function sanitizeStringList(rawList: unknown, normalize: (v: string) => string, fallback: string[]): string[] {
+  if (!Array.isArray(rawList)) return [...fallback];
+  const out: string[] = [];
+  for (const item of rawList) {
+    if (typeof item !== "string") continue;
+    const clean = normalize(item);
+    if (clean && !out.includes(clean)) out.push(clean);
+  }
+  return out;
 }
 
 export interface DesktopState {
-  // Navigation & View
   currentView: ViewType;
   setView: (view: ViewType) => void;
-  isAlwaysOnTop: boolean;
-  setAlwaysOnTop: (onTop: boolean) => void;
   isMiniMode: boolean;
   setMiniMode: (mini: boolean) => void;
 
-  // Media Player & Audio
-  audioSourceType: "lofi" | "soundscape";
-  setAudioSourceType: (type: "lofi" | "soundscape") => void;
-  soundChannels: SoundChannelState[];
-  setChannelVolume: (id: SoundChannelId, volume: number) => void;
-  toggleChannel: (id: SoundChannelId) => void;
-  applySoundscapePreset: (channels: Partial<Record<SoundChannelId, number>>) => void;
-  mediaType: "YOUTUBE" | "SPOTIFY" | "LOCAL";
-  youtubeUrl: string;
-  youtubePlaylist: string[];
-  spotifyUrl: string;
-  localUrl: string;
-  soundEffectEnabled: boolean;
-  soundEffectVolume: number;
-  volume: number;
-  localPlaylist: { id: string; title: string; artist: string; url: string }[];
-  setMediaType: (type: "YOUTUBE" | "SPOTIFY" | "LOCAL") => void;
-  setMediaUrl: (type: "YOUTUBE" | "SPOTIFY" | "LOCAL", url: string) => void;
-  addToPlaylist: (url: string) => void;
-  removeFromPlaylist: (url: string) => void;
-  mediaPlayerOpen: boolean;
-  setMediaPlayerOpen: (open: boolean) => void;
-  isMusicPlaying: boolean;
-  setIsMusicPlaying: (playing: boolean) => void;
-  autoPauseOnExternalAudio: boolean;
-  autoPauseFadeDuration: number;
-  setAutoPauseOnExternalAudio: (enabled: boolean) => void;
-  setAutoPauseFadeDuration: (duration: number) => void;
-  setSoundEffectEnabled: (enabled: boolean) => void;
-  setSoundEffectVolume: (volume: number) => void;
-  setVolume: (volume: number) => void;
-
-  // Timer State
-  timerMode: "STOPWATCH";
-  timerState: "FLOW" | "BREAK";
+  timerState: TimerState;
   timeLeft: number;
   flowTimeElapsed: number;
+  timerAnchorTimestamp: number | null;
+  targetEndTime: number | null;
   isActive: boolean;
   sessionStartTime: string | null;
   autoStartBreak: boolean;
@@ -84,157 +92,62 @@ export interface DesktopState {
 
   setTimeLeft: (time: number | ((prev: number) => number)) => void;
   setFlowTimeElapsed: (time: number | ((prev: number) => number)) => void;
-  setTimerState: (state: "FLOW" | "BREAK") => void;
+  setTimerState: (state: TimerState) => void;
   setIsActive: (active: boolean) => void;
   setSessionStartTime: (time: string | null) => void;
+  setTimerAnchorTimestamp: (ts: number | null) => void;
+  setTargetEndTime: (ts: number | null) => void;
   setAutoStartBreak: (enabled: boolean) => void;
   setAutoStartFlow: (enabled: boolean) => void;
   setBreakRatio: (ratio: BreakRatio) => void;
 
-  // Tasks
   tasks: TaskItem[];
   selectedTaskId: string | null;
-  addTask: (task: { text: string; priority?: TaskPriority; deadline?: string; estimatedMinutes?: number }) => void;
+  addTask: (text: string) => void;
   toggleTask: (id: string) => void;
-  updateTask: (id: string, updates: Partial<TaskItem>) => void;
   deleteTask: (id: string) => void;
-  addSubtask: (taskId: string, text: string) => void;
-  toggleSubtask: (taskId: string, subtaskId: string) => void;
-  deleteSubtask: (taskId: string, subtaskId: string) => void;
   setSelectedTaskId: (id: string | null) => void;
 
-  // Sessions
   sessions: Session[];
   addSession: (session: Session) => void;
-  distractions: Distraction[];
-  addDistraction: (category: string) => void;
 
-  // Visuals & Themes
-  deepFocusMode: boolean;
-  setDeepFocusMode: (mode: boolean) => void;
-  theme: "light" | "dark";
-  setTheme: (theme: "light" | "dark") => void;
-
-  // Focus Shield (app + website blocking)
   shield: ShieldConfig;
   setShieldEnabled: (enabled: boolean) => void;
+  addShieldRule: (raw: string) => { kind: "app" | "site"; value: string } | null;
   addBlockedSite: (site: string) => void;
   removeBlockedSite: (site: string) => void;
-  addAllowedSite: (site: string) => void;
-  removeAllowedSite: (site: string) => void;
   addBlockedApp: (app: string) => void;
   removeBlockedApp: (app: string) => void;
 
-  // Shield violations are ephemeral (never persisted)
   shieldViolations: ShieldViolation[];
   pushShieldViolation: (violation: ShieldViolation) => void;
   resolveShieldViolation: (kind: ShieldViolation["kind"], match: string) => void;
   dismissShieldViolations: () => void;
-  addShieldDistraction: (category: string, detail?: { website?: string; app?: string }) => void;
+
+  resetAllData: () => void;
 }
 
 export const useDesktopStore = create<DesktopState>()(
   persist(
     (set) => ({
-      // Navigation
       currentView: "FOCUS",
       setView: (view) => set({ currentView: view }),
-      isAlwaysOnTop: false,
-      setAlwaysOnTop: (onTop) => set({ isAlwaysOnTop: onTop }),
       isMiniMode: false,
       setMiniMode: (mini) => {
         set({ isMiniMode: mini });
         electron.setMiniMode(mini);
       },
 
-      // Media
-      audioSourceType: "lofi",
-      setAudioSourceType: (type) => set({ audioSourceType: type }),
-      soundChannels: DEFAULT_CHANNELS,
-      setChannelVolume: (id, volume) =>
-        set((state) => ({
-          soundChannels: state.soundChannels.map((ch) =>
-            ch.id === id ? { ...ch, volume } : ch
-          ),
-        })),
-      toggleChannel: (id) =>
-        set((state) => ({
-          soundChannels: state.soundChannels.map((ch) =>
-            ch.id === id ? { ...ch, enabled: !ch.enabled } : ch
-          ),
-        })),
-      applySoundscapePreset: (presetChannels) =>
-        set((state) => ({
-          soundChannels: state.soundChannels.map((ch) => {
-            const targetVol = presetChannels[ch.id];
-            if (targetVol !== undefined) {
-              return { ...ch, volume: targetVol, enabled: true };
-            }
-            return { ...ch, enabled: false };
-          }),
-        })),
-      mediaType: "LOCAL",
-      youtubeUrl: "https://www.youtube.com/watch?v=DEWzT1geuPU",
-      youtubePlaylist: ["https://www.youtube.com/watch?v=DEWzT1geuPU"],
-      spotifyUrl: "https://open.spotify.com/playlist/37i9dQZF1DX8Uebhn9wzrS",
-      localUrl: "https://assets.mixkit.co/music/preview/mixkit-chill-bro-494.mp3",
-      soundEffectEnabled: true,
-      soundEffectVolume: 0.8,
-      volume: 0.8,
-      localPlaylist: [
-        {
-          id: "local-1",
-          title: "Lofi-Beats",
-          artist: "MiniFocus Studio",
-          url: "https://assets.mixkit.co/music/preview/mixkit-chill-bro-494.mp3",
-        },
-        {
-          id: "local-2",
-          title: "Deep Ambient Study",
-          artist: "MiniFocus Studio",
-          url: "https://assets.mixkit.co/music/preview/mixkit-dreaming-big-31.mp3",
-        }
-      ],
-      setMediaType: (type) => set({ mediaType: type }),
-      setMediaUrl: (type, url) =>
-        set((state) => ({
-          [type === "YOUTUBE" ? "youtubeUrl" : type === "SPOTIFY" ? "spotifyUrl" : "localUrl"]: url,
-          ...(type === "YOUTUBE" && !state.youtubePlaylist.includes(url)
-            ? { youtubePlaylist: [...state.youtubePlaylist, url] }
-            : {}),
-        })),
-      addToPlaylist: (url) =>
-        set((state) => ({
-          youtubePlaylist: state.youtubePlaylist.includes(url) ? state.youtubePlaylist : [...state.youtubePlaylist, url],
-          youtubeUrl: url,
-        })),
-      removeFromPlaylist: (url) =>
-        set((state) => {
-          const newPlaylist = state.youtubePlaylist.filter((u) => u !== url);
-          return {
-            youtubePlaylist: newPlaylist,
-            youtubeUrl: state.youtubeUrl === url ? newPlaylist[0] || "https://www.youtube.com/watch?v=DEWzT1geuPU" : state.youtubeUrl,
-          };
-        }),
-      mediaPlayerOpen: true,
-      setMediaPlayerOpen: (open) => set({ mediaPlayerOpen: open }),
-      isMusicPlaying: false,
-      setIsMusicPlaying: (playing) => set({ isMusicPlaying: playing }),
-      autoPauseOnExternalAudio: false,
-      autoPauseFadeDuration: 2,
-      setAutoPauseOnExternalAudio: (enabled) => set({ autoPauseOnExternalAudio: enabled }),
-      setAutoPauseFadeDuration: (duration) => set({ autoPauseFadeDuration: duration }),
-      setSoundEffectEnabled: (enabled) => set({ soundEffectEnabled: enabled }),
-      setSoundEffectVolume: (volume) => set({ soundEffectVolume: volume }),
-      setVolume: (volume) => set({ volume }),
-
-      // Timer State
-      timerMode: "STOPWATCH",
       timerState: "FLOW",
       timeLeft: 0,
       flowTimeElapsed: 0,
+      timerAnchorTimestamp: null,
+      targetEndTime: null,
       isActive: false,
       sessionStartTime: null,
+      autoStartBreak: true,
+      autoStartFlow: false,
+      breakRatio: "1/5",
 
       setTimeLeft: (timeOrFn) =>
         set((state) => ({
@@ -242,36 +155,68 @@ export const useDesktopStore = create<DesktopState>()(
         })),
       setFlowTimeElapsed: (timeOrFn) =>
         set((state) => ({
-          flowTimeElapsed: typeof timeOrFn === "function" ? timeOrFn(state.flowTimeElapsed) : timeOrFn,
+          flowTimeElapsed:
+            typeof timeOrFn === "function" ? timeOrFn(state.flowTimeElapsed) : timeOrFn,
         })),
-      setTimerState: (state) => set({ timerState: state }),
-      setIsActive: (active) => set({ isActive: active }),
+      setTimerState: (timerState) => set({ timerState }),
+      setIsActive: (active) =>
+        set((state) => {
+          const now = Date.now();
+          if (active) {
+            if (state.timerState === "BREAK") {
+              return {
+                isActive: true,
+                targetEndTime: now + Math.max(0, state.timeLeft) * 1000,
+                timerAnchorTimestamp: null,
+                sessionStartTime: state.sessionStartTime ?? new Date(now).toISOString(),
+              };
+            }
+            return {
+              isActive: true,
+              timerAnchorTimestamp: now - Math.max(0, state.flowTimeElapsed) * 1000,
+              targetEndTime: null,
+              sessionStartTime: state.sessionStartTime ?? new Date(now).toISOString(),
+            };
+          }
+          const nextFlow =
+            state.timerState === "FLOW" && state.timerAnchorTimestamp
+              ? Math.max(0, Math.floor((now - state.timerAnchorTimestamp) / 1000))
+              : state.flowTimeElapsed;
+          const nextLeft =
+            state.timerState === "BREAK" && state.targetEndTime
+              ? Math.max(0, Math.round((state.targetEndTime - now) / 1000))
+              : state.timeLeft;
+          return {
+            isActive: false,
+            flowTimeElapsed: nextFlow,
+            timeLeft: nextLeft,
+            timerAnchorTimestamp: null,
+            targetEndTime: null,
+          };
+        }),
       setSessionStartTime: (time) => set({ sessionStartTime: time }),
-      autoStartBreak: true,
+      setTimerAnchorTimestamp: (ts) => set({ timerAnchorTimestamp: ts }),
+      setTargetEndTime: (ts) => set({ targetEndTime: ts }),
       setAutoStartBreak: (enabled) => set({ autoStartBreak: enabled }),
-      autoStartFlow: true,
       setAutoStartFlow: (enabled) => set({ autoStartFlow: enabled }),
-      breakRatio: "1/5",
       setBreakRatio: (ratio) => set({ breakRatio: ratio }),
 
-      // Tasks
       tasks: [],
       selectedTaskId: null,
-      addTask: ({ text, priority = "medium", deadline, estimatedMinutes }) =>
+      addTask: (text) => {
+        const clean = text.trim();
+        if (!clean) return;
         set((state) => ({
           tasks: [
             {
               id: crypto.randomUUID(),
-              text: text.trim(),
+              text: clean,
               completed: false,
-              priority,
-              deadline: deadline || undefined,
-              estimatedMinutes: estimatedMinutes && estimatedMinutes > 0 ? estimatedMinutes : undefined,
-              subtasks: [],
             },
             ...state.tasks,
           ],
-        })),
+        }));
+      },
       toggleTask: (id) =>
         set((state) => {
           let shouldClearSelected = false;
@@ -281,150 +226,65 @@ export const useDesktopStore = create<DesktopState>()(
             if (nextCompleted && state.selectedTaskId === id) {
               shouldClearSelected = true;
             }
-            return {
-              ...task,
+            const updated: TaskItem = {
+              id: task.id,
+              text: task.text,
               completed: nextCompleted,
-              completedAt: nextCompleted
-                ? (task.completedAt || new Date().toISOString())
-                : undefined,
-              subtasks: (task.subtasks || []).map((sub) => ({
-                ...sub,
-                completed: nextCompleted,
-              })),
             };
+            if (nextCompleted) {
+              updated.completedAt = task.completedAt || new Date().toISOString();
+            }
+            return updated;
           });
           return {
             tasks,
             selectedTaskId: shouldClearSelected ? null : state.selectedTaskId,
           };
         }),
-      updateTask: (id, updates) =>
-        set((state) => ({
-          tasks: state.tasks.map((task) =>
-            task.id === id ? { ...task, ...updates } : task
-          ),
-          selectedTaskId:
-            updates.completed === true && state.selectedTaskId === id
-              ? null
-              : state.selectedTaskId,
-        })),
       deleteTask: (id) =>
         set((state) => ({
           tasks: state.tasks.filter((task) => task.id !== id),
           selectedTaskId: state.selectedTaskId === id ? null : state.selectedTaskId,
         })),
-      addSubtask: (taskId, text) =>
-        set((state) => ({
-          tasks: state.tasks.map((task) => {
-            if (task.id !== taskId) return task;
-            const subtasks = [
-              ...(task.subtasks || []),
-              {
-                id: crypto.randomUUID(),
-                text: text.trim(),
-                completed: false,
-              },
-            ];
-            return {
-              ...task,
-              completed: false,
-              completedAt: undefined,
-              subtasks,
-            };
-          }),
-        })),
-      toggleSubtask: (taskId, subtaskId) =>
-        set((state) => {
-          let shouldClearSelected = false;
-          const tasks = state.tasks.map((task) => {
-            if (task.id !== taskId) return task;
-            const subtasks = (task.subtasks || []).map((sub) =>
-              sub.id === subtaskId ? { ...sub, completed: !sub.completed } : sub
-            );
-            const allCompleted = subtasks.length > 0 && subtasks.every((sub) => sub.completed);
-            if (allCompleted && state.selectedTaskId === taskId) {
-              shouldClearSelected = true;
-            }
-            return {
-              ...task,
-              completed: allCompleted,
-              completedAt: allCompleted
-                ? (task.completed ? task.completedAt : new Date().toISOString())
-                : undefined,
-              subtasks,
-            };
-          });
-          return {
-            tasks,
-            selectedTaskId: shouldClearSelected ? null : state.selectedTaskId,
-          };
-        }),
-      deleteSubtask: (taskId, subtaskId) =>
-        set((state) => {
-          let shouldClearSelected = false;
-          const tasks = state.tasks.map((task) => {
-            if (task.id !== taskId) return task;
-            const subtasks = (task.subtasks || []).filter((sub) => sub.id !== subtaskId);
-            if (subtasks.length === 0) {
-              return { ...task, subtasks };
-            }
-            const allCompleted = subtasks.every((sub) => sub.completed);
-            if (allCompleted && state.selectedTaskId === taskId) {
-              shouldClearSelected = true;
-            }
-            return {
-              ...task,
-              completed: allCompleted,
-              completedAt: allCompleted
-                ? (task.completed ? task.completedAt : new Date().toISOString())
-                : undefined,
-              subtasks,
-            };
-          });
-          return {
-            tasks,
-            selectedTaskId: shouldClearSelected ? null : state.selectedTaskId,
-          };
-        }),
       setSelectedTaskId: (id) => set({ selectedTaskId: id }),
 
-      // Sessions
-      sessions: [
-        {
-          id: "session-1",
-          date: new Date().toISOString(),
-          duration: 1500,
-          mode: "STOPWATCH",
-        }
-      ],
-      addSession: (session) => set((state) => ({ sessions: [...(state.sessions || []), session] })),
+      sessions: [],
+      addSession: (session) =>
+        set((state) => ({ sessions: [...state.sessions, session] })),
 
-      distractions: [],
-      addDistraction: (category) =>
-        set((state) => ({
-          distractions: [
-            ...(state.distractions || []),
-            {
-              id: crypto.randomUUID(),
-              timestamp: new Date().toISOString(),
-              category,
-            },
-          ],
-        })),
-
-      // Visuals
-      deepFocusMode: false,
-      setDeepFocusMode: (mode) => set({ deepFocusMode: mode }),
-      theme: "dark" as "light" | "dark",
-      setTheme: (t) => set({ theme: t }),
-
-      // Focus Shield
-      shield: { ...DEFAULT_SHIELD_CONFIG },
+      shield: {
+        enabled: DEFAULT_SHIELD_CONFIG.enabled,
+        blockedSites: [...DEFAULT_SHIELD_CONFIG.blockedSites],
+        blockedApps: [...DEFAULT_SHIELD_CONFIG.blockedApps],
+      },
       setShieldEnabled: (enabled) =>
-        set((state) => {
-          if (state.isActive && state.timerState === "FLOW") return state;
-          return { shield: { ...state.shield, enabled } };
-        }),
+        set((state) => ({ shield: { ...state.shield, enabled } })),
+      addShieldRule: (raw) => {
+        const classified = classifyShieldEntry(raw);
+        if (!classified) return null;
+        if (classified.kind === "app") {
+          set((state) => {
+            if (state.shield.blockedApps.includes(classified.value)) return state;
+            return {
+              shield: {
+                ...state.shield,
+                blockedApps: [...state.shield.blockedApps, classified.value],
+              },
+            };
+          });
+        } else {
+          set((state) => {
+            if (state.shield.blockedSites.includes(classified.value)) return state;
+            return {
+              shield: {
+                ...state.shield,
+                blockedSites: [...state.shield.blockedSites, classified.value],
+              },
+            };
+          });
+        }
+        return classified;
+      },
       addBlockedSite: (site) => {
         const clean = normalizeSite(site);
         if (!clean) return;
@@ -439,38 +299,12 @@ export const useDesktopStore = create<DesktopState>()(
         });
       },
       removeBlockedSite: (site) =>
-        set((state) => {
-          if (state.isActive && state.timerState === "FLOW") return state;
-          return {
-            shield: {
-              ...state.shield,
-              blockedSites: state.shield.blockedSites.filter((s) => s !== site),
-            },
-          };
-        }),
-      addAllowedSite: (site) => {
-        const clean = normalizeSite(site);
-        if (!clean) return;
-        set((state) => {
-          if (state.shield.allowedSites.includes(clean)) return state;
-          return {
-            shield: {
-              ...state.shield,
-              allowedSites: [...state.shield.allowedSites, clean],
-            },
-          };
-        });
-      },
-      removeAllowedSite: (site) =>
-        set((state) => {
-          if (state.isActive && state.timerState === "FLOW") return state;
-          return {
-            shield: {
-              ...state.shield,
-              allowedSites: state.shield.allowedSites.filter((s) => s !== site),
-            },
-          };
-        }),
+        set((state) => ({
+          shield: {
+            ...state.shield,
+            blockedSites: state.shield.blockedSites.filter((s) => s !== site),
+          },
+        })),
       addBlockedApp: (app) => {
         const clean = normalizeAppName(app);
         if (!clean) return;
@@ -485,15 +319,12 @@ export const useDesktopStore = create<DesktopState>()(
         });
       },
       removeBlockedApp: (app) =>
-        set((state) => {
-          if (state.isActive && state.timerState === "FLOW") return state;
-          return {
-            shield: {
-              ...state.shield,
-              blockedApps: state.shield.blockedApps.filter((a) => a !== app),
-            },
-          };
-        }),
+        set((state) => ({
+          shield: {
+            ...state.shield,
+            blockedApps: state.shield.blockedApps.filter((a) => a !== app),
+          },
+        })),
 
       shieldViolations: [],
       pushShieldViolation: (violation) =>
@@ -511,59 +342,123 @@ export const useDesktopStore = create<DesktopState>()(
             shieldViolations: [...state.shieldViolations.slice(-9), violation],
           };
         }),
-      dismissShieldViolations: () => set({ shieldViolations: [] }),
       resolveShieldViolation: (kind, match) =>
         set((state) => ({
           shieldViolations: state.shieldViolations.filter(
             (v) => !(v.kind === kind && v.match === match),
           ),
         })),
-      addShieldDistraction: (category, detail) =>
-        set((state) => ({
-          distractions: [
-            ...(state.distractions || []),
-            {
-              id: crypto.randomUUID(),
-              timestamp: new Date().toISOString(),
-              category,
-              ...(detail?.website ? { website: detail.website } : {}),
-              ...(detail?.app ? { app: detail.app } : {}),
-            },
-          ],
-        })),
+      dismissShieldViolations: () => set({ shieldViolations: [] }),
+
+      resetAllData: () =>
+        set({
+          tasks: [],
+          sessions: [],
+          selectedTaskId: null,
+          timeLeft: 0,
+          flowTimeElapsed: 0,
+          timerAnchorTimestamp: null,
+          targetEndTime: null,
+          isActive: false,
+          timerState: "FLOW",
+          sessionStartTime: null,
+          shieldViolations: [],
+        }),
     }),
     {
       name: "focus-desktop-storage-v2",
-      version: 1,
+      version: 2,
       migrate: (persistedState: unknown) => {
-        const persisted = (persistedState ?? {}) as Record<string, unknown>;
-        const storedShield = (persisted.shield ?? {}) as Partial<ShieldConfig>;
+        const raw = (persistedState ?? {}) as Record<string, unknown>;
+        const storedShield =
+          raw.shield && typeof raw.shield === "object"
+            ? (raw.shield as Record<string, unknown>)
+            : {};
+        const tasks = sanitizeTasks(raw.tasks);
+        const rawSelected = typeof raw.selectedTaskId === "string" ? raw.selectedTaskId : null;
+        const selectedTaskId =
+          rawSelected && tasks.some((t) => t.id === rawSelected && !t.completed)
+            ? rawSelected
+            : null;
+        const ratio = VALID_RATIOS.includes(raw.breakRatio as BreakRatio)
+          ? (raw.breakRatio as BreakRatio)
+          : "1/5";
+        const currentView = VALID_VIEWS.includes(raw.currentView as ViewType)
+          ? (raw.currentView as ViewType)
+          : "FOCUS";
+        const timerState: TimerState = raw.timerState === "BREAK" ? "BREAK" : "FLOW";
+        const flowTimeElapsed =
+          typeof raw.flowTimeElapsed === "number" && Number.isFinite(raw.flowTimeElapsed)
+            ? Math.max(0, Math.floor(raw.flowTimeElapsed))
+            : 0;
+        const timeLeft =
+          typeof raw.timeLeft === "number" && Number.isFinite(raw.timeLeft)
+            ? Math.max(0, Math.floor(raw.timeLeft))
+            : 0;
+
         return {
-          ...(persisted as object),
-          breakRatio: (persisted.breakRatio as BreakRatio) ?? "1/5",
-          autoPauseOnExternalAudio: persisted.autoPauseOnExternalAudio ?? false,
-          autoPauseFadeDuration:
-            typeof persisted.autoPauseFadeDuration === "number"
-              ? persisted.autoPauseFadeDuration
-              : 2,
+          currentView,
+          timerState,
+          timeLeft,
+          flowTimeElapsed,
+          timerAnchorTimestamp:
+            typeof raw.timerAnchorTimestamp === "number" && Number.isFinite(raw.timerAnchorTimestamp)
+              ? raw.timerAnchorTimestamp
+              : null,
+          targetEndTime:
+            typeof raw.targetEndTime === "number" && Number.isFinite(raw.targetEndTime)
+              ? raw.targetEndTime
+              : null,
+          isActive: Boolean(raw.isActive),
+          sessionStartTime:
+            typeof raw.sessionStartTime === "string" ? raw.sessionStartTime : null,
+          autoStartBreak:
+            typeof raw.autoStartBreak === "boolean" ? raw.autoStartBreak : true,
+          autoStartFlow:
+            typeof raw.autoStartFlow === "boolean" ? raw.autoStartFlow : false,
+          breakRatio: ratio,
+          tasks,
+          selectedTaskId,
+          sessions: sanitizeSessions(raw.sessions),
           shield: {
-            ...DEFAULT_SHIELD_CONFIG,
-            ...storedShield,
-            blockedSites:
-              storedShield.blockedSites ?? DEFAULT_SHIELD_CONFIG.blockedSites,
-            allowedSites:
-              storedShield.allowedSites ?? DEFAULT_SHIELD_CONFIG.allowedSites,
-            blockedApps:
-              storedShield.blockedApps ?? DEFAULT_SHIELD_CONFIG.blockedApps,
-            strictMode:
-              storedShield.strictMode ?? DEFAULT_SHIELD_CONFIG.strictMode ?? true,
-          } as ShieldConfig,
+            enabled:
+              typeof storedShield.enabled === "boolean"
+                ? storedShield.enabled
+                : DEFAULT_SHIELD_CONFIG.enabled,
+            blockedSites: sanitizeStringList(
+              storedShield.blockedSites,
+              normalizeSite,
+              DEFAULT_SHIELD_CONFIG.blockedSites,
+            ),
+            blockedApps: sanitizeStringList(
+              storedShield.blockedApps,
+              normalizeAppName,
+              DEFAULT_SHIELD_CONFIG.blockedApps,
+            ),
+          },
         };
       },
-      partialize: (state) => {
-        const { shieldViolations: _omit, isMiniMode: _omitMini, ...persisted } = state;
-        return persisted;
-      },
-    }
-  )
+      partialize: (state) => ({
+        currentView: state.currentView,
+        timerState: state.timerState,
+        timeLeft: state.timeLeft,
+        flowTimeElapsed: state.flowTimeElapsed,
+        timerAnchorTimestamp: state.timerAnchorTimestamp,
+        targetEndTime: state.targetEndTime,
+        isActive: state.isActive,
+        sessionStartTime: state.sessionStartTime,
+        autoStartBreak: state.autoStartBreak,
+        autoStartFlow: state.autoStartFlow,
+        breakRatio: state.breakRatio,
+        tasks: state.tasks,
+        selectedTaskId: state.selectedTaskId,
+        sessions: state.sessions,
+        shield: {
+          enabled: state.shield.enabled,
+          blockedSites: state.shield.blockedSites,
+          blockedApps: state.shield.blockedApps,
+        },
+      }),
+    },
+  ),
 );

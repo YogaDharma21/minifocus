@@ -13,10 +13,6 @@ const path = require("path");
 const fs = require("fs");
 const { execFile, spawn } = require("child_process");
 
-// Set application name and Windows AppUserModelID for notifications.
-// The explicit AppUserModelID doubles as our identity for external-audio
-// detection: the watcher excludes our own media session so our Lo-Fi music
-// never counts as "external" audio.
 const APP_USER_MODEL_ID = "com.yogacode.minifocus-desktop";
 app.setName("MiniFocus Desktop");
 if (process.platform === "win32") {
@@ -33,8 +29,8 @@ let isMiniMode = false;
 let savedNormalBounds = null;
 let savedAlwaysOnTop = false;
 
-const MINI_MODE_WIDTH = 260;
-const MINI_MODE_HEIGHT = 48;
+const MINI_MODE_WIDTH = 300;
+const MINI_MODE_HEIGHT = 82;
 
 function enterMiniMode() {
     if (!mainWindow || isMiniMode) return;
@@ -90,12 +86,11 @@ function toggleMiniMode() {
     }
 }
 
-function createDummyTrayIcon() {
-    // Create a 16x16 solid blue/cyan circle icon using nativeImage data URL
+function createFallbackTrayIcon() {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-    <circle cx="8" cy="8" r="7" fill="#06b6d4" />
-    <circle cx="8" cy="8" r="4" fill="#09090b" />
-    <circle cx="8" cy="8" r="2" fill="#06b6d4" />
+    <circle cx="8" cy="8" r="7" fill="#506384" />
+    <circle cx="8" cy="8" r="4" fill="#14141b" />
+    <circle cx="8" cy="8" r="2" fill="#93add4" />
   </svg>`;
     return nativeImage.createFromBuffer(Buffer.from(svg));
 }
@@ -110,7 +105,7 @@ function createWindow() {
         minWidth: 380,
         minHeight: 500,
         frame: false,
-        backgroundColor: "#08090b",
+        backgroundColor: "#14141b",
         show: false,
         webPreferences: {
             preload: path.join(__dirname, "preload.cjs"),
@@ -173,9 +168,7 @@ function createWindow() {
         }
     });
 
-    // The app lives in the tray: the X button hides the window instead of
-    // quitting. A real quit only happens via Tray > "Quit MiniFocus", which sets
-    // app.isQuitting before closing.
+    // Closing hides to the tray. Quit from the tray menu sets app.isQuitting first.
     mainWindow.on("close", (event) => {
         if (!app.isQuitting) {
             event.preventDefault();
@@ -184,7 +177,7 @@ function createWindow() {
                 trayMinimizeHintShown = true;
                 new Notification({
                     title: "MiniFocus Desktop",
-                    body: "Minimized to tray - MiniFocus keeps running in the background.",
+                    body: "Minimized to tray. MiniFocus keeps running in the background.",
                 }).show();
             }
         }
@@ -204,36 +197,36 @@ function formatTrayMinutes(seconds) {
 function updateTrayMenu() {
     if (!tray) return;
 
-    let statusLabel = "MiniFocus Desktop - Idle";
+    let statusLabel = "MiniFocus Desktop idle";
     let tooltip = "MiniFocus Desktop";
 
     if (shieldSession.isActive) {
         if (shieldSession.timerState === "BREAK") {
             const minutesLeft = Math.ceil(Math.max(0, shieldSession.timeLeft || 0) / 60);
-            statusLabel = `Break: ${minutesLeft}m remaining`;
-            tooltip = `MiniFocus - Break (${minutesLeft}m left)`;
+            statusLabel = `Break ${minutesLeft}m remaining`;
+            tooltip = `MiniFocus Break ${minutesLeft}m left`;
         } else {
             const minutes = formatTrayMinutes(shieldSession.flowTimeElapsed);
-            statusLabel = `Flow: ${minutes}m elapsed`;
-            tooltip = `MiniFocus - Flow (${minutes}m elapsed)`;
+            statusLabel = `Flow ${minutes}m elapsed`;
+            tooltip = `MiniFocus Flow ${minutes}m elapsed`;
         }
     } else if (shieldSession.flowTimeElapsed > 0) {
         const minutes = formatTrayMinutes(shieldSession.flowTimeElapsed);
-        statusLabel = `Paused: ${minutes}m`;
-        tooltip = `MiniFocus - Paused (${minutes}m)`;
+        statusLabel = `Paused ${minutes}m`;
+        tooltip = `MiniFocus Paused ${minutes}m`;
     }
 
     try {
         tray.setToolTip(tooltip);
     } catch {
-        // ignore tray tooltip error if destroyed
+        // Ignore tray tooltip errors if destroyed.
     }
 
     const timerActionLabel = shieldSession.isActive
         ? "Pause Timer"
         : (shieldSession.flowTimeElapsed > 0 ? "Resume Timer" : "Start Timer");
 
-    const shieldActionLabel = shieldConfig.enabled ? "Mute Shield" : "Enable Shield";
+    const shieldActionLabel = shieldConfig.enabled ? "Disable Shield" : "Enable Shield";
 
     const contextMenu = Menu.buildFromTemplate([
         {
@@ -242,7 +235,7 @@ function updateTrayMenu() {
         },
         { type: "separator" },
         {
-            label: "Show / Hide App",
+            label: "Show or hide app",
             click: () => {
                 if (!mainWindow) return;
                 if (mainWindow.isVisible()) {
@@ -263,19 +256,10 @@ function updateTrayMenu() {
         },
         {
             label: shieldActionLabel,
-            enabled: !(shieldSession.isActive && shieldSession.timerState === "FLOW"),
             click: () => {
                 if (mainWindow) {
                     mainWindow.webContents.send("shield-action", "toggle");
                 }
-            },
-        },
-        {
-            label: "Toggle Always On Top",
-            click: () => {
-                if (!mainWindow) return;
-                const isTop = mainWindow.isAlwaysOnTop();
-                mainWindow.setAlwaysOnTop(!isTop);
             },
         },
         {
@@ -306,7 +290,7 @@ function createTray() {
         const trayIconPath = path.join(__dirname, "../public/icon16.png");
         let icon = nativeImage.createFromPath(trayIconPath);
         if (icon.isEmpty()) {
-            icon = createDummyTrayIcon();
+            icon = createFallbackTrayIcon();
         }
         tray = new Tray(icon);
         tray.on("click", () => {
@@ -340,14 +324,6 @@ function setupIPC() {
 
     ipcMain.on("close-window", () => {
         if (mainWindow) mainWindow.close();
-    });
-
-    ipcMain.on("set-always-on-top", (_event, flag) => {
-        if (mainWindow) mainWindow.setAlwaysOnTop(!!flag);
-    });
-
-    ipcMain.handle("is-always-on-top", () => {
-        return mainWindow ? mainWindow.isAlwaysOnTop() : false;
     });
 
     ipcMain.handle("is-maximized", () => {
@@ -387,68 +363,18 @@ function setupIPC() {
         return terminateBlockedProcess(imageName);
     });
 
-    ipcMain.handle("shield:list-running-apps", async () => {
-        try {
-            const apps = await listRunningAppsForPicker();
-            return { success: true, apps };
-        } catch (err) {
-            console.error("Shield list-running-apps failed:", err);
-            return { success: false, error: String((err && err.message) || err), apps: [] };
-        }
-    });
-
-    ipcMain.handle("shield:get-app-icon", async (_event, imageName) => {
-        try {
-            const icon = await getAppIconForImage(imageName);
-            return { success: true, icon };
-        } catch (err) {
-            console.error("Shield get-app-icon failed:", err);
-            return { success: false, error: String((err && err.message) || err), icon: "" };
-        }
-    });
-
-    ipcMain.handle("shield:list-installed-apps", async (_event, refresh) => {
-        try {
-            const apps = await listInstalledApps(!!refresh);
-            // Keep exe paths main-side; the renderer only needs names.
-            return {
-                success: true,
-                apps: apps.map((a) => ({
-                    displayName: a.displayName,
-                    image: a.image,
-                    source: a.source,
-                })),
-            };
-        } catch (err) {
-            console.error("Shield list-installed-apps failed:", err);
-            return { success: false, error: String((err && err.message) || err), apps: [] };
-        }
-    });
-
-    ipcMain.handle("audio:get-external-state", () => {
-        return { supported: externalAudioSupported, playing: externalAudioPlaying };
-    });
-
     ipcMain.on("shield:overlay-action", (_event, payload) => {
         const action = typeof payload === "string" ? payload : payload?.action;
         const keys = typeof payload === "object" && Array.isArray(payload?.keys)
             ? payload.keys
             : [];
         if (action === "dismiss") {
-            if (shieldSession.isActive && shieldSession.timerState === "FLOW") {
-                return;
-            }
-            // Snooze the dismissed detections so repeat polls stop
-            // re-showing the overlay for the next 10 minutes.
             const until = Date.now() + SHIELD_SNOOZE_MS;
             for (const key of keys) {
                 if (key) shieldSnoozedKeys.set(String(key), until);
             }
         }
         if (action === "terminate-cooldown") {
-            // A blocked app was just terminated: keep both overlays quiet for
-            // a short while in case the process lingers. Not a snooze — if
-            // the app is still alive afterwards, detections resume.
             const until = Date.now() + SHIELD_TERMINATE_COOLDOWN_MS;
             for (const key of keys) {
                 if (key) shieldCooldownKeys.set(String(key), until);
@@ -462,25 +388,16 @@ function setupIPC() {
     });
 }
 
-// --- Focus Shield Enforcement ------------------------------------------------
-// Mirrors the extension's site-blocking behavior on desktop: while a Flow
-// session is active and the shield is enabled, the main process polls the
-// OS process list (blocked apps) and visible window titles (blocked sites,
-// since Electron cannot observe external browser tabs). Detections are
-// reported to the renderer — nothing is killed without user consent.
-
+// Focus Shield enforcement polls processes and window titles while Flow runs.
 const SHIELD_POLL_INTERVAL_MS = 5000;
 const SHIELD_NOTIFY_COOLDOWN_MS = 60000;
 const SHIELD_SNOOZE_MS = 10 * 60 * 1000;
-// Quiet period after a successful "Close app" in case the process lingers.
 const SHIELD_TERMINATE_COOLDOWN_MS = 30 * 1000;
-// Grace after pause/disable so an in-flight poll can't resurrect the overlay.
 const SHIELD_SETTLE_MS = 2000;
 
 let shieldConfig = {
     enabled: false,
     blockedSites: [],
-    allowedSites: [],
     blockedApps: [],
 };
 let shieldSession = { isActive: false, timerState: "FLOW", flowTimeElapsed: 0, timeLeft: 0 };
@@ -488,8 +405,6 @@ let shieldPollTimer = null;
 const shieldLastNotified = new Map();
 const shieldSnoozedKeys = new Map();
 const shieldCooldownKeys = new Map();
-// Keys already delivered to a currently-visible overlay window. Repeat polls
-// skip these so the overlay isn't re-sent (and re-focused) every 5 seconds.
 const shieldVisibleKeys = new Set();
 let shieldCalmUntil = 0;
 
@@ -514,7 +429,6 @@ function updateShieldState(payload) {
         shieldConfig = {
             enabled: !!s.enabled,
             blockedSites: Array.isArray(s.blockedSites) ? s.blockedSites : [],
-            allowedSites: Array.isArray(s.allowedSites) ? s.allowedSites : [],
             blockedApps: Array.isArray(s.blockedApps) ? s.blockedApps : [],
         };
     }
@@ -527,9 +441,6 @@ function updateShieldState(payload) {
         };
     }
     if (!isShieldBlockingRequired()) {
-        // Entering a non-enforcing state (pause/disable/break): brief calm
-        // so an in-flight poll that started before this sync can't pop the
-        // overlay back up after the user just dismissed it via pause.
         shieldCalmUntil = Date.now() + SHIELD_SETTLE_MS;
         hideShieldOverlay();
         stopWin32ProcessMonitor();
@@ -585,22 +496,14 @@ function titleMatchesBlockedSite(title) {
     const lowerTitle = String(title).toLowerCase();
     const hostname = extractHostname(title);
 
-    const matchesEntry = (site) => {
-        const clean = normalizeSiteEntry(site);
-        if (!clean) return false;
-        if (hostname.includes(clean) || lowerTitle.includes(clean)) return true;
-        const keyword = siteKeyword(site);
-        return keyword !== null && lowerTitle.includes(keyword);
-    };
-
-    if (shieldConfig.allowedSites.some(matchesEntry)) return null;
     for (const site of shieldConfig.blockedSites) {
         const clean = normalizeSiteEntry(site);
         if (!clean) continue;
+        const keyword = siteKeyword(site);
         if (
             hostname.includes(clean) ||
             lowerTitle.includes(clean) ||
-            (siteKeyword(site) !== null && lowerTitle.includes(siteKeyword(site)))
+            (keyword !== null && lowerTitle.includes(keyword))
         ) {
             return clean;
         }
@@ -642,10 +545,7 @@ function execFileAsync(file, args, env) {
     });
 }
 
-// --- Native Win32 Process & Window Monitor ----------------------------------
-// Uses a lightweight native helper binary that queries WTSEnumerateProcessesW
-// and EnumWindows. Avoids spawning PowerShell every 5 seconds, reducing CPU
-// spikes to near-zero.
+// Native Win32 process and window monitor using win32-process-helper.exe.
 let win32ProcessHelperProc = null;
 let win32HelperBuffer = "";
 let win32ProcessSnapshot = null;
@@ -749,7 +649,6 @@ async function listRunningProcesses() {
 }
 
 async function listWindowTitles() {
-    // Window-title inspection is currently implemented for Windows only.
     if (process.platform !== "win32") return [];
     if (win32ProcessSnapshot && Date.now() - win32ProcessSnapshot.timestamp < 15000) {
         return win32ProcessSnapshot.windows.map((w) => ({
@@ -799,261 +698,12 @@ function shouldNotify(key) {
     return true;
 }
 
-// --- Running-app picker + app icons ------------------------------------------
-// Powers the "select from running apps" picker in the Shield page and the
-// real exe icons shown next to blocked apps. Only processes with a visible
-// window are listed, which keeps the picker relevant and icon extraction
-// cheap (typically a dozen entries instead of hundreds of background
-// processes). Icons are resolved with Electron's app.getFileIcon and cached
-// by exe path.
-
-const SHIELD_PICKER_SCRIPT =
-    "Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle.Trim() -ne '' } | ForEach-Object { try { $exePath = $_.Path } catch { $exePath = '' }; if (-not $exePath) { $exePath = '' }; \"$($_.ProcessName)`t$($_.Id)`t$($exePath)`t$($_.MainWindowTitle)\" }";
-
-const shieldAppIconCache = new Map();
-
-async function getFileIconDataUrl(exePath) {
-    if (!exePath) return "";
-    const key = String(exePath).toLowerCase();
-    if (shieldAppIconCache.has(key)) return shieldAppIconCache.get(key);
-    try {
-        const img = await app.getFileIcon(exePath, { size: "normal" });
-        const url = img && !img.isEmpty() ? img.toDataURL() : "";
-        shieldAppIconCache.set(key, url);
-        if (shieldAppIconCache.size > 120) {
-            const oldest = shieldAppIconCache.keys().next().value;
-            shieldAppIconCache.delete(oldest);
-        }
-        return url;
-    } catch {
-        shieldAppIconCache.set(key, "");
-        return "";
-    }
-}
-
-function sanitizeImageName(imageName) {
-    return String(imageName || "")
-        .trim()
-        .toLowerCase()
-        .split(/[/\\]/)
-        .pop()
-        .replace(/[^a-z0-9._-]/g, "")
-        .slice(0, 80);
-}
-
-async function listWindowedProcessesRaw() {
-    if (process.platform !== "win32") return [];
-    if (win32ProcessSnapshot && Date.now() - win32ProcessSnapshot.timestamp < 15000) {
-        return win32ProcessSnapshot.windows.map((w) => {
-            const raw = w.process || (w.path ? path.basename(w.path) : "");
-            const procName = raw.replace(/\.exe$/i, "").trim();
-            return {
-                procName,
-                exePath: w.path || "",
-                title: (w.title || "").trim(),
-            };
-        }).filter((r) => r.procName && r.title);
-    }
-    const helperPath = getWin32ProcessHelperPath();
-    if (helperPath) {
-        const out = await execFileAsync(helperPath, ["0", "--once"]);
-        try {
-            const parsed = JSON.parse(out);
-            if (Array.isArray(parsed.windows)) {
-                return parsed.windows.map((w) => {
-                    const raw = w.process || (w.path ? path.basename(w.path) : "");
-                    const procName = raw.replace(/\.exe$/i, "").trim();
-                    return {
-                        procName,
-                        exePath: w.path || "",
-                        title: (w.title || "").trim(),
-                    };
-                }).filter((r) => r.procName && r.title);
-            }
-        } catch {}
-    }
-    const out = await execFileAsync("powershell", [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        SHIELD_PICKER_SCRIPT,
-    ]);
-    const rows = [];
-    for (const line of out.split(/\r?\n/)) {
-        if (!line || line.indexOf("\t") === -1) continue;
-        const parts = line.split("\t");
-        if (parts.length < 4) continue;
-        const procName = (parts[0] || "").trim();
-        const exePath = (parts[2] || "").trim();
-        const title = parts.slice(3).join("\t").trim();
-        if (!procName || !title) continue;
-        rows.push({ procName, exePath, title });
-    }
-    return rows;
-}
-
-/**
- * List user-visible apps for the Shield picker. Each entry carries the exe
- * image name used by the blocked-apps list, a friendly display name, the
- * foreground window title, and (on Windows) the real exe icon as a data URL.
- */
-async function listRunningAppsForPicker() {
-    if (process.platform !== "win32") {
-        const out = await execFileAsync("ps", ["-ax", "-o", "comm="]);
-        const seen = new Set();
-        const apps = [];
-        for (const line of out.split(/\r?\n/)) {
-            const base = line.trim().split("/").pop();
-            if (!base || seen.has(base.toLowerCase())) continue;
-            seen.add(base.toLowerCase());
-            apps.push({
-                image: base,
-                displayName: base.replace(/\.exe$/i, ""),
-                title: "",
-                icon: "",
-            });
-            if (apps.length >= 100) break;
-        }
-        return apps;
-    }
-    const rows = await listWindowedProcessesRaw();
-    const seen = new Set();
-    const unique = [];
-    for (const row of rows) {
-        const image = `${row.procName}.exe`.toLowerCase();
-        if (seen.has(image)) continue;
-        seen.add(image);
-        unique.push(row);
-        if (unique.length >= 60) break;
-    }
-    return Promise.all(
-        unique.map(async (row) => ({
-            image: `${row.procName}.exe`.toLowerCase(),
-            displayName: row.procName,
-            title: row.title,
-            icon: await getFileIconDataUrl(row.exePath),
-        }))
-    );
-}
-
-/**
- * Resolve the real exe icon for a blocked-app entry (e.g. "discord.exe").
- * Matches against currently running windowed processes so the exact on-disk
- * exe path is known. Returns "" when the app is not running or has no icon.
- */
-async function getAppIconForImage(imageName) {
-    const safe = sanitizeImageName(imageName);
-    if (!safe || process.platform !== "win32") return "";
-    const rows = await listWindowedProcessesRaw();
-    const withExt = safe.includes(".") ? safe : `${safe}.exe`;
-    const hit = rows.find(
-        (row) => `${row.procName}.exe`.toLowerCase() === withExt
-    );
-    if (hit && hit.exePath) return getFileIconDataUrl(hit.exePath);
-    // Fallback: installed but not currently running.
-    try {
-        const installed = await listInstalledApps(false);
-        const found = installed.find((a) => a.image === withExt);
-        if (found && found.path) return getFileIconDataUrl(found.path);
-    } catch {
-        // Best effort: missing icon degrades to the generic app glyph.
-    }
-    return "";
-}
-
-// --- Installed-app discovery -------------------------------------------------
-// Lets the Shield picker offer every installed app — not just running ones —
-// so e.g. Spotify can be blocklisted without launching it first. Sources:
-// Start Menu shortcuts (friendly name + resolved exe target) supplemented by
-// registry uninstall entries whose DisplayIcon points at an exe. Blocking
-// itself is unchanged: detection polls the process list, so an installed app
-// is flagged the moment it launches.
-
-const SHIELD_INSTALLED_SCRIPT = [
-    "$shieldSeen = @{}",
-    "$shell = New-Object -ComObject WScript.Shell",
-    "$skipShortcut = '(?i)uninstall|unins|help|update|readme|manual|documentation|website|support|license|changelog|repair|remove'",
-    "$menus = @((Join-Path $env:ProgramData 'Microsoft\\Windows\\Start Menu\\Programs'), (Join-Path $env:AppData 'Microsoft\\Windows\\Start Menu\\Programs'))",
-    "foreach ($menu in $menus) {",
-    "  if (-not (Test-Path -LiteralPath $menu)) { continue }",
-    "  Get-ChildItem -LiteralPath $menu -Filter *.lnk -Recurse -ErrorAction SilentlyContinue | ForEach-Object {",
-    "    $lnkName = [System.IO.Path]::GetFileNameWithoutExtension($_.Name)",
-    "    if ($lnkName -match $skipShortcut) { return }",
-    "    try { $t = $shell.CreateShortcut($_.FullName).TargetPath } catch { return }",
-    "    if (-not $t) { return }",
-    "    $t = ([string]$t).Trim()",
-    "    if ($t -notmatch '(?i)\\.exe$') { return }",
-    "    $t = [System.Environment]::ExpandEnvironmentVariables($t)",
-    "    if (-not (Test-Path -LiteralPath $t -PathType Leaf)) { return }",
-    "    $img = [System.IO.Path]::GetFileName($t).ToLower()",
-    "    if (-not $shieldSeen.ContainsKey($img)) { $shieldSeen[$img] = $true; \"$lnkName`t$img`t$t`tstart-menu\" }",
-    "  }",
-    "}",
-    "$skipReg = '(?i)^(update for|security update|hotfix|kb\\d+)|redistributable|windows sdk|\\.net |visual c\\+\\+|driver|firmware'",
-    "$regKeys = @('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*')",
-    "Get-ItemProperty $regKeys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and -not $_.SystemComponent -and -not $_.ParentKeyName -and $_.DisplayIcon } | ForEach-Object {",
-    "  $dn = ([string]$_.DisplayName).Trim()",
-    "  if ($dn -match $skipReg) { return }",
-    "  $ic = ([string]$_.DisplayIcon).Trim()",
-    "  $exe = ''",
-    "  if ($ic -match '\"([^\"]+\\.exe)\"?') { $exe = $Matches[1] }",
-    "  elseif ($ic -match '([^,]+\\.exe)') { $exe = $Matches[1] }",
-    "  if (-not $exe) { return }",
-    "  $exe = [System.Environment]::ExpandEnvironmentVariables($exe)",
-    "  if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return }",
-    "  $img = [System.IO.Path]::GetFileName($exe).ToLower()",
-    "  if (-not $shieldSeen.ContainsKey($img)) { $shieldSeen[$img] = $true; \"$dn`t$img`t$exe`tregistry\" }",
-    "}",
-].join("\n");
-
-let shieldInstalledCache = null;
-let shieldInstalledAt = 0;
-const SHIELD_INSTALLED_TTL_MS = 5 * 60 * 1000;
-const SHIELD_INSTALLED_MAX = 300;
-
-async function listInstalledApps(refresh) {
-    if (process.platform !== "win32") return [];
-    const now = Date.now();
-    if (!refresh && shieldInstalledCache && now - shieldInstalledAt < SHIELD_INSTALLED_TTL_MS) {
-        return shieldInstalledCache;
-    }
-    const out = await execFileAsync("powershell", [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        SHIELD_INSTALLED_SCRIPT,
-    ]);
-    const apps = [];
-    for (const line of out.split(/\r?\n/)) {
-        if (!line || line.indexOf("\t") === -1) continue;
-        const parts = line.split("\t");
-        if (parts.length < 4) continue;
-        const displayName = (parts[0] || "").trim().slice(0, 100);
-        const image = (parts[1] || "").trim().toLowerCase().slice(0, 80);
-        const exePath = (parts[2] || "").trim();
-        const source = (parts[parts.length - 1] || "").trim();
-        if (!displayName || !image || !exePath) continue;
-        if (!/^[\w.\-]+\.exe$/.test(image)) continue;
-        if (source !== "start-menu" && source !== "registry") continue;
-        apps.push({ displayName, image, path: exePath, source });
-        if (apps.length >= SHIELD_INSTALLED_MAX) break;
-    }
-    apps.sort((a, b) => a.displayName.localeCompare(b.displayName));
-    shieldInstalledCache = apps;
-    shieldInstalledAt = now;
-    return apps;
-}
-
 function reportShieldViolation(violation) {
     const key = `${violation.kind}:${violation.match}`;
-    // Re-checked here (not just at poll entry): a pause/disable that lands
-    // mid-poll must not resurrect the overlay after its awaits resolve.
     if (!isShieldBlockingRequired()) return;
     if (Date.now() < shieldCalmUntil) return;
     if (isShieldKeySnoozed(key)) return;
     if (isShieldKeyCoolingDown(key)) return;
-    // Already on screen: skip re-sending so repeat polls don't duplicate or
-    // re-focus the overlay every 5 seconds.
     if (shieldVisibleKeys.has(key) && shieldWindow && !shieldWindow.isDestroyed() && shieldWindow.isVisible()) {
         return;
     }
@@ -1068,7 +718,7 @@ function reportShieldViolation(violation) {
                 : `Blocked site detected: ${violation.match}`;
         new Notification({
             title: "MiniFocus Shield",
-            body: `${label} - take action in the Shield overlay.`,
+            body: `${label}. Open the Shield overlay to respond.`,
         }).show();
     }
 }
@@ -1132,14 +782,11 @@ function startShieldMonitor() {
     if (typeof shieldPollTimer.unref === "function") shieldPollTimer.unref();
 }
 
-/**
- * Terminate a blocked app process. Only executes when the requested image
- * matches the current blocked-apps list — never an arbitrary process name.
- */
+// Terminate a blocked app process only when it matches the active allowlist.
 async function terminateBlockedProcess(imageName) {
     const matched = matchBlockedApp(imageName);
     if (!matched) {
-        return { success: false, error: "Process is not in the blocked-apps list." };
+        return { success: false, error: "Process is not in the blocked apps list." };
     }
     try {
         if (process.platform === "win32") {
@@ -1160,8 +807,6 @@ function createShieldWindow() {
 
     shieldWindowReady = false;
 
-    // Fullscreen takeover: reliably covers the offending app or browser
-    // window regardless of monitor layout, DPI, or window state.
     shieldWindow = new BrowserWindow({
         fullscreen: true,
         frame: false,
@@ -1182,7 +827,6 @@ function createShieldWindow() {
             webSecurity: true,
         },
     });
-    // Sit above fullscreen apps and the taskbar while visible.
     shieldWindow.setAlwaysOnTop(true, "screen-saver");
 
     const isDev =
@@ -1203,8 +847,6 @@ function createShieldWindow() {
         shieldVisibleKeys.clear();
     });
 
-    // Reveal only after the first paint so the window never flashes blank.
-    // Reloads (dev HMR) re-mark readiness via did-finish-load.
     shieldWindow.once("ready-to-show", () => {
         shieldWindowReady = true;
         flushShieldPending();
@@ -1227,8 +869,6 @@ function flushShieldPending() {
     ) {
         return;
     }
-    // State may have changed while loading (e.g. user paused): never reveal
-    // stale detections.
     if (!isShieldBlockingRequired()) {
         shieldPendingViolations = [];
         return;
@@ -1254,7 +894,6 @@ function showShieldOverlay(violation) {
         const win = createShieldWindow();
         if (win.isDestroyed()) return;
         if (!shieldWindowReady) {
-            // Still loading: queue the violation and reveal once painted.
             shieldPendingViolations.push(violation);
             return;
         }
@@ -1277,133 +916,12 @@ function hideShieldOverlay() {
     }
 }
 
-// --- External Audio Detection ------------------------------------------------
-// Mirrors the extension's auto-pause-on-external-audio behavior on desktop.
-// Windows has no chrome.tabs API, so a PowerShell watcher monitors both
-// Windows System Media Transport Controls (SMTC) and Core Audio (WASAPI)
-// sessions across all active endpoints to detect when any external app
-// (e.g. YouTube in browser, VLC media player, games, desktop players) starts
-// or stops media playback. The renderer's MediaPlayer listens for
-// "audio:external-state" and fades the ambient music out/in accordingly.
-
-const EXTERNAL_AUDIO_POLL_MS = 1500;
-
-let externalAudioSupported = process.platform === "win32";
-let externalAudioPlaying = false;
-let externalAudioProc = null;
-
-function setExternalAudioPlaying(playing) {
-    const next = !!playing;
-    if (next === externalAudioPlaying) return;
-    externalAudioPlaying = next;
-    if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send("audio:external-state", {
-            playing: externalAudioPlaying,
-        });
-    }
-}
-
-function startExternalAudioMonitor() {
-    if (process.platform !== "win32") {
-        externalAudioSupported = false;
-        return;
-    }
-    if (externalAudioProc) return;
-    // In packaged builds this file is unpacked from the asar archive (see
-    // asarUnpack in package.json) because PowerShell cannot execute a script
-    // from inside app.asar.
-    let scriptPath = path.join(__dirname, "external-audio-watch.ps1");
-    if (app.isPackaged) {
-        scriptPath = scriptPath.replace("app.asar", "app.asar.unpacked");
-    }
-    // Guard so a missing script degrades to "unsupported" instead of a crash.
-    if (!fs.existsSync(scriptPath)) {
-        console.error("External audio monitor unavailable: missing", scriptPath);
-        externalAudioSupported = false;
-        return;
-    }
-    try {
-        const ownPids = [process.pid];
-        try {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                const renderPid = mainWindow.webContents.getOSProcessId();
-                if (renderPid) ownPids.push(renderPid);
-            }
-        } catch {}
-
-        const child = spawn(
-            "powershell",
-            [
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                scriptPath,
-                "-PollMs",
-                String(EXTERNAL_AUDIO_POLL_MS),
-                "-ExcludeAppId",
-                APP_USER_MODEL_ID,
-                "-ExcludePid",
-                ownPids.join(","),
-                "-ExcludeExePath",
-                process.execPath,
-            ],
-            { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }
-        );
-        externalAudioProc = child;
-        let buffer = "";
-        child.stdout.on("data", (chunk) => {
-            buffer += chunk.toString();
-            let idx;
-            while ((idx = buffer.indexOf("\n")) !== -1) {
-                const line = buffer.slice(0, idx).trim();
-                buffer = buffer.slice(idx + 1);
-                if (line === "EXTERNAL_PLAYING") setExternalAudioPlaying(true);
-                else if (line === "EXTERNAL_STOPPED") setExternalAudioPlaying(false);
-                else if (line === "EXTERNAL_UNSUPPORTED") {
-                    externalAudioSupported = false;
-                }
-            }
-        });
-        child.on("exit", () => {
-            if (externalAudioProc === child) externalAudioProc = null;
-        });
-        child.on("error", () => {
-            externalAudioSupported = false;
-            externalAudioProc = null;
-        });
-    } catch (err) {
-        console.error("External audio monitor failed to start:", err);
-        externalAudioSupported = false;
-        externalAudioProc = null;
-    }
-}
-
-function stopExternalAudioMonitor() {
-    try {
-        if (externalAudioProc && !externalAudioProc.killed) {
-            externalAudioProc.kill();
-        }
-    } catch {
-        // Best-effort cleanup on shutdown.
-    }
-    externalAudioProc = null;
-}
-
 function registerShortcuts() {
     try {
-        globalShortcut.register("CommandOrControl+Alt+F", () => {
-            if (mainWindow)
-                mainWindow.webContents.send(
-                    "global-shortcut",
-                    "toggle-deep-focus",
-                );
-        });
-
         globalShortcut.register("CommandOrControl+Alt+P", () => {
-            if (mainWindow)
+            if (mainWindow) {
                 mainWindow.webContents.send("global-shortcut", "toggle-timer");
+            }
         });
 
         globalShortcut.register("CommandOrControl+Alt+M", () => {
@@ -1419,7 +937,6 @@ app.whenReady().then(() => {
     createTray();
     setupIPC();
     startShieldMonitor();
-    startExternalAudioMonitor();
     registerShortcuts();
 
     app.on("activate", () => {
@@ -1429,7 +946,6 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
     globalShortcut.unregisterAll();
-    stopExternalAudioMonitor();
     stopWin32ProcessMonitor();
 });
 

@@ -4,8 +4,6 @@ contextBridge.exposeInMainWorld('electron', {
   minimizeWindow: () => ipcRenderer.send('minimize-window'),
   maximizeWindow: () => ipcRenderer.send('maximize-window'),
   closeWindow: () => ipcRenderer.send('close-window'),
-  setAlwaysOnTop: (alwaysOnTop) => ipcRenderer.send('set-always-on-top', alwaysOnTop),
-  isAlwaysOnTop: () => ipcRenderer.invoke('is-always-on-top'),
   isMaximized: () => ipcRenderer.invoke('is-maximized'),
   onMaximizeChange: (callback) => {
     const onMax = () => callback(true);
@@ -42,16 +40,7 @@ contextBridge.exposeInMainWorld('electron', {
     return () => ipcRenderer.removeListener('shield-action', handler);
   },
   syncShieldState: (payload) => ipcRenderer.send('shield:sync', payload),
-  getExternalAudioState: () => ipcRenderer.invoke('audio:get-external-state'),
-  onExternalAudioState: (callback) => {
-    const handler = (_event, state) => callback(state);
-    ipcRenderer.on('audio:external-state', handler);
-    return () => ipcRenderer.removeListener('audio:external-state', handler);
-  },
   terminateBlockedProcess: (imageName) => ipcRenderer.invoke('shield:terminate-process', imageName),
-  listRunningApps: () => ipcRenderer.invoke('shield:list-running-apps'),
-  listInstalledApps: (refresh) => ipcRenderer.invoke('shield:list-installed-apps', refresh),
-  getAppIcon: (imageName) => ipcRenderer.invoke('shield:get-app-icon', imageName),
   onShieldViolation: (callback) => {
     const handler = (_event, violation) => callback(violation);
     ipcRenderer.on('shield-violation', handler);
@@ -60,7 +49,7 @@ contextBridge.exposeInMainWorld('electron', {
   sendShieldOverlayAction: (action, keys) => ipcRenderer.send('shield:overlay-action', { action, keys }),
   onShieldOverlayAction: (callback) => {
     const handler = (_event, payload) => {
-      if (payload && typeof payload === "object" && "action" in payload) {
+      if (payload && typeof payload === 'object' && 'action' in payload) {
         callback(payload.action, payload.keys ?? []);
       } else {
         callback(payload, []);

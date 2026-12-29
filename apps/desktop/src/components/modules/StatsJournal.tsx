@@ -1,294 +1,138 @@
-import React from 'react';
+import React, { useMemo, useState } from "react";
+import { toDateKey } from "@minifocus/utils";
+import { useDesktopStore } from "../../lib/store";
 import {
-  Clock, Activity, Flame, BarChart2, TrendingUp
-} from 'lucide-react';
-import { differenceInCalendarDays, format, subDays } from 'date-fns';
-import { useDesktopStore } from '../../lib/store';
-import { AnnualHeatmap } from './AnnualHeatmap';
+  computeDailyMinutes,
+  computeLastSevenDays,
+  computeStreakDays,
+  formatDuration,
+} from "../../lib/stats";
+import { AnnualHeatmap } from "./AnnualHeatmap";
 
-const toDateKey = (dateStr?: string) => {
-  if (!dateStr) return '';
-  if (!dateStr.includes('T') && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return dateStr;
-  }
-  const date = new Date(dateStr);
-  if (isNaN(date.getTime())) return '';
-  return format(date, 'yyyy-MM-dd');
-};
-
-const parseDateKey = (key: string) => {
-  const parts = key.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(isNaN)) return new Date(NaN);
-  return new Date(parts[0], parts[1] - 1, parts[2]);
-};
+interface TooltipState {
+  text: string;
+  x: number;
+  y: number;
+}
 
 export const StatsJournal: React.FC = () => {
-  const { sessions, distractions, isActive, sessionStartTime } = useDesktopStore();
-  const [liveElapsed, setLiveElapsed] = React.useState(0);
+  const sessions = useDesktopStore((state) => state.sessions);
+  const timerState = useDesktopStore((state) => state.timerState);
+  const isActive = useDesktopStore((state) => state.isActive);
+  const flowTimeElapsed = useDesktopStore((state) => state.flowTimeElapsed);
 
-  React.useEffect(() => {
-    if (!isActive || !sessionStartTime) {
-      setLiveElapsed(0);
-      return;
-    }
-    const updateElapsed = () => {
-      const start = new Date(sessionStartTime).getTime();
-      const elapsed = Math.max(0, Math.floor((Date.now() - start) / 1000));
-      setLiveElapsed(elapsed);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
+  const liveElapsed = isActive && timerState === "FLOW" ? flowTimeElapsed : 0;
+
+  const { dailyMinutes, todayMinutes, streakDays, trendDays } = useMemo(() => {
+    const now = new Date();
+    const map = computeDailyMinutes(sessions, liveElapsed, now);
+    const todayKey = toDateKey(now);
+    return {
+      dailyMinutes: map,
+      todayMinutes: map[todayKey] || 0,
+      streakDays: computeStreakDays(sessions, liveElapsed, now),
+      trendDays: computeLastSevenDays(map, now),
     };
-    updateElapsed();
-    const interval = setInterval(updateElapsed, 1000);
-    return () => clearInterval(interval);
-  }, [isActive, sessionStartTime]);
+  }, [sessions, liveElapsed]);
 
-  const now = new Date();
-  const currentMinutesPassed = now.getHours() * 60 + now.getMinutes();
-  const dayProgressPercent = Math.min(100, Math.max(0, Math.round((currentMinutesPassed / 1440) * 100)));
-  const minutesRemaining = 1440 - currentMinutesPassed;
-  const hoursRemaining = Math.floor(minutesRemaining / 60);
-  const minsRemainingPart = minutesRemaining % 60;
+  const maxMin = Math.max(60, ...trendDays.map((d) => d.min));
+  const width = 420;
+  const height = 132;
+  const padB = 24;
+  const padT = 8;
+  const plotH = height - padB - padT;
+  const slot = width / trendDays.length;
+  const barW = Math.round(slot * 0.42);
 
-  const todayDateStr = format(now, 'yyyy-MM-dd');
-  const todaySessions = sessions.filter(s => s && toDateKey(s.date) === todayDateStr);
-  const minutesToday = Math.round(todaySessions.reduce((acc, s) => acc + s.duration, 0) / 60);
-
-  const calculateStreak = () => {
-    if (!sessions || sessions.length === 0) return { current: 0, best: 0 };
-    const dates = Array.from(
-      new Set(sessions.map((s) => toDateKey(s?.date)).filter(Boolean))
-    ).sort();
-
-    if (dates.length === 0) return { current: 0, best: 0 };
-
-    let best = 1;
-    let tempStreak = 1;
-
-    for (let i = 1; i < dates.length; i++) {
-      const prev = parseDateKey(dates[i - 1]);
-      const curr = parseDateKey(dates[i]);
-      const diffDays = differenceInCalendarDays(curr, prev);
-      if (diffDays === 1) {
-        tempStreak++;
-        if (tempStreak > best) best = tempStreak;
-      } else if (diffDays > 1) {
-        tempStreak = 1;
-      }
-    }
-
-    const today = format(new Date(), 'yyyy-MM-dd');
-    const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd');
-    const lastDate = dates[dates.length - 1];
-
-    let current = 0;
-    if (lastDate === today || lastDate === yesterday) {
-      current = tempStreak;
-    }
-
-    return { current, best: Math.max(best, current) };
-  };
-
-  const streakData = calculateStreak();
-  const currentStreak = streakData.current;
-  const bestStreak = streakData.best;
-
-  const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const getWeeklyMinutes = () => {
-    const weeklyMinutes: Record<string, number> = {
-      Sun: 0, Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0
-    };
-
-    const todayDate = new Date();
-    const currentDayOfWeek = todayDate.getDay();
-    const sunday = new Date(todayDate);
-    sunday.setDate(todayDate.getDate() - currentDayOfWeek);
-    sunday.setHours(0, 0, 0, 0);
-
-    daysOfWeek.forEach((day, index) => {
-      const targetDate = new Date(sunday);
-      targetDate.setDate(sunday.getDate() + index);
-      const targetStr = format(targetDate, 'yyyy-MM-dd');
-
-      const daySessions = sessions.filter((s) => s && toDateKey(s.date) === targetStr);
-
-      const historicalSeconds = daySessions.reduce(
-        (acc, s) => acc + s.duration,
-        0
-      );
-      weeklyMinutes[day] = Math.round(historicalSeconds / 60);
+  const showTip = (text: string, x: number, y: number) => {
+    setTooltip({
+      text,
+      x: Math.max(8, Math.min(window.innerWidth - 160, x + 10)),
+      y: Math.max(8, y - 34),
     });
-
-    return weeklyMinutes;
   };
-
-  const weeklyMinutes = getWeeklyMinutes();
-  const maxWeeklyMins = Math.max(120, ...Object.values(weeklyMinutes));
-
-  const distractionCounts: Record<string, number> = {};
-  if (distractions.length > 0) {
-    distractions.forEach(item => {
-      const catName = item.category || "Social Media";
-      distractionCounts[catName] = (distractionCounts[catName] || 0) + 1;
-    });
-  } else {
-    distractionCounts["Social Media"] = 1;
-  }
-
-  const totalDistractions = Math.max(1, distractions.length);
-  const distractionCategories = Object.entries(distractionCounts)
-    .map(([name, count]) => ({
-      name,
-      count: distractions.length === 0 ? 1 : count,
-      percent: Math.round(((distractions.length === 0 ? 1 : count) / totalDistractions) * 100)
-    }))
-    .sort((a, b) => b.count - a.count);
-
-  const mostCommonCategory = distractionCategories[0]?.name || "Social Media";
-  const mostCommonPercent = distractionCategories[0]?.percent || 100;
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col select-none space-y-6 pb-12">
-      <div>
-        <h2 className="text-xl font-bold text-foreground tracking-tight">Journal & Stats</h2>
-      </div>
-
-      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground shrink-0">
-              <Clock className="w-4 h-4" />
-            </div>
-            <span className="text-sm font-bold text-foreground tracking-tight">Day Progress</span>
-          </div>
-          <span className="text-xs font-mono font-bold text-foreground">{dayProgressPercent}%</span>
+    <section className="col-600" aria-label="Stats">
+      <div className="stats-summary">
+        <div>
+          <div className="stat-num">{formatDuration(todayMinutes)}</div>
+          <div className="stat-label">Today</div>
         </div>
-
-        <div className="w-full h-2.5 bg-muted/80 rounded-full overflow-hidden">
-          <div 
-            className="bg-foreground h-full rounded-full transition-all duration-500"
-            style={{ width: `${dayProgressPercent}%` }}
-          />
-        </div>
-
-        <p className="text-[11px] text-muted-foreground font-medium">
-          {hoursRemaining}h {minsRemainingPart}m remaining today
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-card border border-border rounded-2xl p-5 shadow-sm text-center flex flex-col items-center justify-center space-y-2">
-          <div className="w-10 h-10 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground">
-            <Activity className="w-5 h-5" />
-          </div>
-          <span className="text-3xl font-extrabold text-foreground font-sans">{minutesToday}</span>
-          <span className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">Minutes Today</span>
-        </div>
-
-        <div className="bg-card border border-border rounded-2xl p-5 shadow-sm text-center flex flex-col items-center justify-center space-y-2">
-          <div className="w-10 h-10 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground">
-            <BarChart2 className="w-5 h-5" />
-          </div>
-          <span className="text-3xl font-extrabold text-foreground font-sans">{todaySessions.length}</span>
-          <span className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">Sessions Today</span>
+        <div>
+          <div className="stat-num">{streakDays} days</div>
+          <div className="stat-label">Streak</div>
         </div>
       </div>
 
-      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground">
-            <Flame className="w-4 h-4" />
-          </div>
-          <span className="text-sm font-bold text-foreground tracking-tight">Longest Streak</span>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground font-medium">Current</span>
-            <span className="text-sm font-bold text-foreground font-mono">{currentStreak} Days</span>
-          </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground font-medium">Best</span>
-            <span className="text-sm font-bold text-foreground font-mono">{bestStreak} Days</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground">
-            <TrendingUp className="w-4 h-4" />
-          </div>
-          <h3 className="text-sm font-bold text-foreground tracking-tight">Focus Trend</h3>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-end justify-between gap-2 h-24 pt-2">
-            {daysOfWeek.map((day) => {
-              const minsLogged = weeklyMinutes[day] || 0;
-              const heightPercent =
-                minsLogged > 0
-                  ? Math.min(100, Math.max(12, Math.round((minsLogged / maxWeeklyMins) * 100)))
-                  : 4;
+      <div className="stats-block">
+        <div className="chart-wrap">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            width="100%"
+            style={{ minWidth: 240, maxHeight: height }}
+            role="group"
+            aria-label="Seven day focus strip"
+          >
+            {trendDays.map((d, i) => {
+              const barH = Math.max(d.min > 0 ? 3 : 2, Math.round((d.min / maxMin) * plotH));
+              const x = Math.round(i * slot + (slot - barW) / 2);
+              const y = padT + plotH - barH;
+              const isToday = i === trendDays.length - 1;
+              const fill = isToday
+                ? "var(--signal)"
+                : d.min > 0
+                  ? "var(--pigment)"
+                  : "var(--active)";
+              const tipText = `${d.day} ${formatDuration(d.min)}`;
               return (
-                <div
-                  key={day}
-                  className="flex-1 flex flex-col items-center gap-1 h-full justify-end group relative cursor-pointer"
+                <g
+                  key={d.dateKey}
+                  tabIndex={0}
+                  role="img"
+                  aria-label={`${d.day} ${d.min}m`}
+                  onPointerMove={(ev) => showTip(tipText, ev.clientX, ev.clientY)}
+                  onPointerLeave={() => setTooltip(null)}
+                  onFocus={(ev) => {
+                    const rect = ev.currentTarget.getBoundingClientRect();
+                    showTip(tipText, rect.left + rect.width / 2, rect.top);
+                  }}
+                  onBlur={() => setTooltip(null)}
                 >
-                  <div className="absolute -top-8 px-2 py-1 rounded text-[10px] font-mono font-bold bg-secondary text-foreground border border-border pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-20 whitespace-nowrap shadow-md">
-                    {day}: {minsLogged} mins
-                  </div>
-
-                  <span className="text-[10px] font-mono text-muted-foreground font-medium">
-                    {minsLogged}m
-                  </span>
-                  <div
-                    className={`w-full rounded-t-md transition-all duration-300 ${
-                      minsLogged > 0
-                        ? "bg-foreground group-hover:bg-foreground/80"
-                        : "bg-muted/80"
-                    }`}
-                    style={{ height: `${heightPercent}%` }}
-                  />
-                  <span className="text-xs font-mono font-bold text-foreground">
-                    {day}
-                  </span>
-                </div>
+                  <rect x={x} y={padT} width={barW} height={plotH} fill="transparent" />
+                  <rect x={x} y={y} width={barW} height={barH} rx={2} fill={fill} />
+                  <text
+                    x={Math.round(i * slot + slot / 2)}
+                    y={height - 4}
+                    textAnchor="middle"
+                    fill="var(--fg-subtle)"
+                    fontSize={11}
+                    fontFamily="IBM Plex Sans, sans-serif"
+                  >
+                    {d.day}
+                  </text>
+                </g>
               );
             })}
-          </div>
+          </svg>
         </div>
       </div>
 
-      <AnnualHeatmap sessions={sessions} liveElapsed={liveElapsed} />
-
-      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground">
-            <BarChart2 className="w-4 h-4" />
-          </div>
-          <h3 className="text-sm font-bold text-foreground tracking-tight">Distraction Analysis</h3>
-        </div>
-
-        <p className="text-xs text-muted-foreground font-medium">
-          Most common: <strong className="text-foreground font-semibold">{mostCommonCategory}</strong> ({mostCommonPercent}%)
-        </p>
-
-        <div className="space-y-3 pt-1">
-          {distractionCategories.map((cat) => (
-            <div key={cat.name} className="space-y-1">
-              <div className="flex items-center justify-between text-xs font-semibold">
-                <span className="text-foreground">{cat.name}</span>
-                <span className="text-muted-foreground font-mono font-normal">{cat.count} ({cat.percent}%)</span>
-              </div>
-              <div className="w-full h-1.5 bg-muted/80 rounded-full overflow-hidden">
-                <div 
-                  className="bg-crimson h-full rounded-full transition-all duration-500"
-                  style={{ width: `${cat.percent}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+      <div className="stats-block">
+        <AnnualHeatmap dailyMinutes={dailyMinutes} />
       </div>
-    </div>
+
+      {tooltip && (
+        <div
+          className="tooltip"
+          style={{ left: tooltip.x, top: tooltip.y }}
+          role="tooltip"
+        >
+          {tooltip.text}
+        </div>
+      )}
+    </section>
   );
 };
