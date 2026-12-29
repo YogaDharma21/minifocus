@@ -417,6 +417,7 @@
   .btn-quiet,
   .text-link {
     min-height: 44px;
+    min-width: 44px;
   }
 
   .platform-card {
